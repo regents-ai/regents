@@ -52,7 +52,10 @@ defmodule Regents.Techtree.Factory.Runbook do
     attribute :env_mode, :string,
       allow_nil?: true,
       public?: true,
-      constraints: [match: ~r/\A(supplied_cases|synthesized_skill2env)\z/]
+      constraints: [
+        match:
+          ~r/\A(supplied_cases|synthesized_skill2env|adoption_gate|adoption_gate_extended|adoption_gate_deep)\z/
+      ]
 
     attribute :repo_url, :string,
       allow_nil?: true,
@@ -62,7 +65,7 @@ defmodule Regents.Techtree.Factory.Runbook do
     attribute :case_format, :string,
       allow_nil?: true,
       public?: true,
-      constraints: [match: ~r/\A(binary_exact|rubric_checks|mixed|synthesized)\z/]
+      constraints: [match: ~r/\A(binary_exact|rubric_checks|mixed|synthesized|paired_contrast)\z/]
 
     attribute :webhook_url, :string,
       allow_nil?: true,

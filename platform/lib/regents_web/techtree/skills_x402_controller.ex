@@ -46,6 +46,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
   alias Regents.Techtree.Factory
 
   alias Regents.Techtree.Factory.{
+    AdoptionGate,
     Fileverse,
     LiveTelemetry,
     Order,
@@ -399,6 +400,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
   defp send_stripe_order_created(conn, order, checkout_url, resumed?, lane) do
     status_token = sign_status_token(order)
+    runbook_meta = runbook_metadata(order.runbook)
 
     conn
     |> put_resp_header("cache-control", "no-store")
@@ -411,6 +413,10 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       state: order.state,
       active: Order.active?(order),
       resumed: resumed?,
+      preferred_model: order.preferred_model,
+      target_model: order.preferred_model,
+      skill_mode: skill_mode_for_env_mode(runbook_meta.env_mode),
+      env_mode: runbook_meta.env_mode,
       payment_rail: "stripe_checkout",
       checkout_url: checkout_url,
       stripe_checkout_session_id: order.stripe_checkout_session_id,
@@ -489,14 +495,23 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
   end
 
   defp handle_submission(conn, lane, params, mode, payment_submission) do
-    price_cents = resolve_lane_price_cents(lane, params)
-    mode_or_tier = lane_mode_or_tier_from_params(lane, params)
-    cogs_cap_cents = SelfServe.cogs_cap_cents_for_mode(lane, mode_or_tier)
-
     with :ok <- admit_rate_limit(conn),
          {:ok, treasury, stripe_mpp} <- fetch_rail_config(mode),
          {:ok, material} <- validate_archive(lane, params),
          {:ok, buyer_attrs} <- validate_buyer_fields(lane, params, material, conn) do
+      mode_or_tier =
+        lane_mode_or_tier_from_params(lane, params) ||
+          material[:gate_tier] ||
+          material[:env_mode]
+
+      price_cents =
+        if lane == :skills and
+             (adoption_gate_requested?(params) or material[:skill_mode] == "adoption_gate"),
+           do: SelfServe.price_cents_for_mode(:skills, mode_or_tier),
+           else: resolve_lane_price_cents(lane, params)
+
+      cogs_cap_cents = SelfServe.cogs_cap_cents_for_mode(lane, mode_or_tier)
+
       buyer_attrs =
         buyer_attrs
         |> attach_optional_recipient(conn)
@@ -539,6 +554,14 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     end
   end
 
+  defp resolve_lane_price_cents(:skills, params) do
+    if adoption_gate_requested?(params) do
+      SelfServe.price_cents_for_mode(:skills, lane_mode_or_tier_from_params(:skills, params))
+    else
+      SelfServe.price_cents(:skills)
+    end
+  end
+
   defp resolve_lane_price_cents(:trace_autofa, params) do
     SelfServe.price_cents_for_mode(
       :trace_autofa,
@@ -555,6 +578,17 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
   defp resolve_lane_price_cents(lane, _params), do: SelfServe.price_cents(lane)
 
+  defp lane_mode_or_tier_from_params(:skills, params) when is_map(params) do
+    if adoption_gate_requested?(params) do
+      raw = params["gate_tier"] || params["tier"] || params["env_mode"] || "standard"
+
+      case AdoptionGate.normalize_tier(raw) do
+        {:ok, tier} -> AdoptionGate.env_mode_for_tier(tier)
+        _ -> "adoption_gate"
+      end
+    end
+  end
+
   defp lane_mode_or_tier_from_params(:trace_autofa, %{"mode" => mode}) when is_binary(mode),
     do: mode |> String.trim() |> String.downcase()
 
@@ -563,6 +597,19 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
   defp lane_mode_or_tier_from_params(:codebase_rl, _params), do: "standard"
   defp lane_mode_or_tier_from_params(_, _), do: nil
+
+  defp maybe_put_lane_mode_pricing(buyer_attrs, :skills, material) do
+    if material[:skill_mode] == "adoption_gate" or
+         AdoptionGate.adoption_gate_env_mode?(buyer_attrs[:env_mode]) do
+      tier = material[:gate_tier] || buyer_attrs[:env_mode] || "standard"
+
+      buyer_attrs
+      |> Map.put(:price_cents, SelfServe.price_cents_for_mode(:skills, tier))
+      |> Map.put(:cogs_cap_cents, SelfServe.cogs_cap_cents_for_mode(:skills, tier))
+    else
+      buyer_attrs
+    end
+  end
 
   defp maybe_put_lane_mode_pricing(buyer_attrs, :trace_autofa, material) do
     mode = material[:autofa_mode]
@@ -2723,6 +2770,9 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       state: order.state,
       active: Order.active?(order),
       preferred_model: order.preferred_model,
+      target_model: order.preferred_model,
+      target_harness: material[:target_harness],
+      skill_mode: skill_mode_for_env_mode(runbook_meta.env_mode),
       target_effort: runbook_meta.target_effort,
       env_mode: runbook_meta.env_mode,
       repo_url: runbook_meta.repo_url,
@@ -3019,11 +3069,16 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       [
         "material_archive_base64",
         "skill_md",
+        "current_skill_md",
+        "proposed_skill_md",
         "cases",
+        "mode",
+        "gate_tier",
         "description_md",
         "harbor_tasks",
         "tasks",
         "target_harness",
+        "target_model",
         "synthesize_env",
         "env_mode",
         "repo_url",
@@ -3084,20 +3139,39 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
   defp validate_archive(:skills, params) do
     encoded = params["material_archive_base64"]
     synth? = synthesize_env_requested?(params)
+    gate? = adoption_gate_requested?(params)
 
     cond do
       is_binary(encoded) and encoded != "" ->
-        validate_base64_archive(encoded, params["material_sha256"], synth?)
+        validate_base64_archive(encoded, params["material_sha256"], synth?, gate?)
+
+      gate? ->
+        build_inline_adoption_gate_archive(params)
 
       Map.has_key?(params, "skill_md") or Map.has_key?(params, "cases") ->
         build_inline_json_archive(params, synth?)
 
       true ->
         {:unprocessable, :missing_materials,
-         "Provide either inline JSON (skill_md + cases, or skill_md + synthesize_env: true) or material_archive_base64.",
-         "Send JSON with skill_md and >= 3 cases (classic {prompt, answer, wrong} or Skill2Env {prompt, checks}), OR skill_md with synthesize_env: true for Skill2Env auto-synthesis, OR base64-encode a <= 5 MiB .tar.gz."}
+         "Provide either inline JSON (skill_md + cases, skill_md + synthesize_env: true, or adoption_gate current_skill_md + proposed_skill_md) or material_archive_base64.",
+         "Send JSON with skill_md and >= 3 cases, OR skill_md with synthesize_env: true, OR mode: \"adoption_gate\" with current_skill_md and proposed_skill_md, OR base64-encode a <= 5 MiB .tar.gz."}
     end
   end
+
+  defp adoption_gate_requested?(params) when is_map(params) do
+    mode =
+      case params["mode"] do
+        v when is_binary(v) -> v |> String.trim() |> String.downcase()
+        _ -> nil
+      end
+
+    mode in ["adoption_gate", "adoption-gate", "gate"] or
+      AdoptionGate.adoption_gate_env_mode?(params["env_mode"]) or
+      Map.has_key?(params, "current_skill_md") or
+      Map.has_key?(params, "proposed_skill_md")
+  end
+
+  defp adoption_gate_requested?(_), do: false
 
   defp synthesize_env_requested?(params) when is_map(params) do
     params["synthesize_env"] in [true, "true", "1"] or
@@ -3106,16 +3180,166 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
   defp synthesize_env_requested?(_), do: false
 
-  defp validate_base64_archive(encoded, declared_sha256, synth?) do
+  defp validate_base64_archive(encoded, declared_sha256, synth?, gate?) do
     if byte_size(encoded) > @max_intake_base64 do
       {:unprocessable, :materials_too_large, "The material archive is over 5 MB.",
        "Reduce the .tar.gz archive to 5 MiB or less before base64-encoding."}
     else
       with {:ok, bytes} <- decode_base64_archive(encoded),
-           {:ok, inspection} <- check_skills_archive(bytes, allow_synthesized_env: synth?),
+           {:ok, inspection} <-
+             check_skills_archive(bytes,
+               allow_synthesized_env: synth?,
+               allow_adoption_gate: gate?
+             ),
+           :ok <- maybe_scan_gate_archive_secrets(gate?, inspection),
            :ok <- check_optional_sha256(declared_sha256, inspection.sha256) do
         {:ok, Map.put(inspection, :bytes, bytes)}
       end
+    end
+  end
+
+  defp maybe_scan_gate_archive_secrets(gate?, inspection) do
+    if gate? or inspection[:skill_mode] == "adoption_gate" do
+      with :ok <- scan_skill_text_for_secrets(inspection[:skill_md], "SKILL.md") do
+        scan_skill_text_for_secrets(inspection[:proposed_skill_md], "PROPOSED_SKILL.md")
+      end
+    else
+      :ok
+    end
+  end
+
+  defp build_inline_adoption_gate_archive(params) do
+    current_raw = params["current_skill_md"] || params["skill_md"]
+    proposed_raw = params["proposed_skill_md"]
+
+    with {:ok, current_md} <- validate_named_skill_md(current_raw, "current_skill_md"),
+         {:ok, proposed_md} <- validate_named_skill_md(proposed_raw, "proposed_skill_md"),
+         :ok <- check_distinct_gate_skills(current_md, proposed_md),
+         :ok <- scan_skill_text_for_secrets(current_md, "current_skill_md"),
+         :ok <- scan_skill_text_for_secrets(proposed_md, "proposed_skill_md"),
+         {:ok, gate_tier} <-
+           validate_gate_tier(params["gate_tier"] || params["tier"] || params["env_mode"]),
+         {:ok, target_harness} <-
+           validate_target_harness(params["target_harness"] || params["harness"]),
+         {:ok, raw_model} <- resolve_requested_model_param(params),
+         {:ok, target_model} <- validate_preferred_model(:skills, raw_model, %{}),
+         {:ok, case_entries} <- validate_inline_cases(params["cases"], true),
+         :ok <- scan_inline_case_entries_for_secrets(case_entries),
+         {:ok, ref_entries} <-
+           validate_inline_references(params["references"] || params["collateral"]),
+         {:ok, trace_entries} <- validate_inline_traces(params["traces"]),
+         env_mode = AdoptionGate.env_mode_for_tier(gate_tier),
+         gate_req_json =
+           Jason.encode!(%{
+             "schema" => "techtree.adoption-gate-request.v1",
+             "output_schema" => AdoptionGate.schema_version(),
+             "mode" => "adoption_gate",
+             "gate_tier" => gate_tier,
+             "env_mode" => env_mode,
+             "target_model" => target_model,
+             "target_harness" => target_harness,
+             "repo_url" => non_empty_trimmed(params["repo_url"])
+           }),
+         bytes =
+           pack_ustar_gzip([
+             {"SKILL.md", current_md},
+             {"PROPOSED_SKILL.md", proposed_md},
+             {"adoption_gate_request.json", gate_req_json}
+             | case_entries ++ ref_entries ++ trace_entries
+           ]),
+         true <- byte_size(bytes) <= @max_intake_bytes,
+         {:ok, inspection} <- check_skills_archive(bytes, allow_adoption_gate: true),
+         :ok <- check_optional_sha256(params["material_sha256"], inspection.sha256) do
+      {:ok,
+       inspection
+       |> Map.put(:bytes, bytes)
+       |> Map.put(:skill_mode, "adoption_gate")
+       |> Map.put(:gate_tier, gate_tier)
+       |> Map.put(:target_harness, target_harness)
+       |> Map.put(:env_mode, env_mode)
+       |> Map.put(:case_format, "paired_contrast")}
+    else
+      false ->
+        {:unprocessable, :materials_too_large, "The generated Adoption Gate archive is over 5 MB.",
+         "Trim current_skill_md, proposed_skill_md, cases, or references so the archive stays under 5 MiB."}
+
+      {:unprocessable, _code, _msg, _hint} = err ->
+        err
+    end
+  end
+
+  defp validate_named_skill_md(value, field_name) when is_binary(value) do
+    trimmed = String.trim(value)
+
+    cond do
+      trimmed == "" ->
+        {:unprocessable, :missing_materials, "#{field_name} cannot be empty.",
+         "Pass non-empty UTF-8 markdown rules in #{field_name}."}
+
+      not String.valid?(value) ->
+        {:unprocessable, :invalid_materials, "#{field_name} must be valid UTF-8 text.",
+         "Send UTF-8 markdown text in #{field_name}."}
+
+      byte_size(value) > @max_inline_skill_md_bytes ->
+        {:unprocessable, :materials_too_large, "#{field_name} exceeds the 512 KiB inline limit.",
+         "Shorten #{field_name} or upload a compressed .tar.gz via material_archive_base64."}
+
+      true ->
+        {:ok, value}
+    end
+  end
+
+  defp validate_named_skill_md(_, field_name) do
+    {:unprocessable, :missing_materials,
+     "#{field_name} is required for Skill Adoption Gate submissions.",
+     "Send both current_skill_md and proposed_skill_md as UTF-8 strings."}
+  end
+
+  defp check_distinct_gate_skills(current_md, proposed_md) do
+    if String.trim(current_md) == String.trim(proposed_md) do
+      {:unprocessable, :identical_skills,
+       "proposed_skill_md is identical to current_skill_md.",
+       "Edit proposed_skill_md so the Adoption Gate has a real candidate diff to test against your baseline."}
+    else
+      :ok
+    end
+  end
+
+  defp scan_skill_text_for_secrets(nil, _label), do: :ok
+  defp scan_skill_text_for_secrets("", _label), do: :ok
+
+  defp scan_skill_text_for_secrets(text, label) when is_binary(text) do
+    case Intake.scan_for_secrets(text) do
+      :ok ->
+        :ok
+
+      {:secret, kind} ->
+        {:unprocessable, :secret_detected,
+         "Possible #{kind} detected in #{label} at $0 preflight.",
+         "Remove live API keys, tokens, or private keys from #{label} before submitting payment."}
+    end
+  end
+
+  defp scan_inline_case_entries_for_secrets(entries) do
+    Enum.reduce_while(entries, :ok, fn {path, raw}, :ok ->
+      case scan_skill_text_for_secrets(raw, path) do
+        :ok -> {:cont, :ok}
+        err -> {:halt, err}
+      end
+    end)
+  end
+
+  defp validate_gate_tier(raw) do
+    case AdoptionGate.normalize_tier(raw) do
+      {:ok, tier} -> {:ok, tier}
+      {:error, code, msg, hint} -> {:unprocessable, code, msg, hint}
+    end
+  end
+
+  defp validate_target_harness(raw) do
+    case AdoptionGate.validate_target_harness(raw) do
+      {:ok, harness} -> {:ok, harness}
+      {:error, code, msg, hint} -> {:unprocessable, code, msg, hint}
     end
   end
 
@@ -3238,22 +3462,39 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
          idx
        )
        when is_binary(prompt) and is_binary(answer) and is_binary(wrong) do
-    base_name = inline_case_base_name(item["id"], idx)
-    payload = Jason.encode!(%{"prompt" => prompt, "answer" => answer, "wrong" => wrong})
-    {:ok, {"cases/#{base_name}.json", payload}}
+    case AdoptionGate.normalize_case_kind(item["kind"]) do
+      {:ok, kind} ->
+        base_name = inline_case_base_name(item["id"], idx)
+
+        body =
+          %{"prompt" => prompt, "answer" => answer, "wrong" => wrong}
+          |> maybe_put_case_opt("kind", kind)
+
+        {:ok, {"cases/#{base_name}.json", Jason.encode!(body)}}
+
+      {:error, msg} ->
+        {:error, "cases[#{idx - 1}]: #{msg}"}
+    end
   end
 
   defp normalize_inline_case(%{"prompt" => prompt, "checks" => [_ | _] = checks} = item, idx)
        when is_binary(prompt) do
-    base_name = inline_case_base_name(item["id"], idx)
+    case AdoptionGate.normalize_case_kind(item["kind"]) do
+      {:ok, kind} ->
+        base_name = inline_case_base_name(item["id"], idx)
 
-    body =
-      %{"prompt" => prompt, "checks" => checks}
-      |> maybe_put_case_opt("category", item["category"])
-      |> maybe_put_case_opt("oracle_response", item["oracle_response"])
-      |> maybe_put_case_opt("nop_response", item["nop_response"])
+        body =
+          %{"prompt" => prompt, "checks" => checks}
+          |> maybe_put_case_opt("kind", kind)
+          |> maybe_put_case_opt("category", item["category"])
+          |> maybe_put_case_opt("oracle_response", item["oracle_response"])
+          |> maybe_put_case_opt("nop_response", item["nop_response"])
 
-    {:ok, {"cases/#{base_name}.json", Jason.encode!(body)}}
+        {:ok, {"cases/#{base_name}.json", Jason.encode!(body)}}
+
+      {:error, msg} ->
+        {:error, "cases[#{idx - 1}]: #{msg}"}
+    end
   end
 
   defp normalize_inline_case(_item, idx) do
@@ -3486,8 +3727,9 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
     with {:ok, attrs} <- collect_optional_text_fields(params),
          {:ok, attrs} <- validate_optional_request_id(raw_request_id, attrs),
+         {:ok, raw_model} <- resolve_requested_model_param(params),
          {:ok, preferred_model} <-
-           validate_preferred_model(lane, params["preferred_model"], material),
+           validate_preferred_model(lane, raw_model, material),
          {:ok, target_effort} <-
            validate_target_effort(
              lane,
@@ -3510,6 +3752,19 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     end
   end
 
+  defp resolve_requested_model_param(params) do
+    tm = non_empty_trimmed(params["target_model"])
+    pm = non_empty_trimmed(params["preferred_model"])
+
+    if is_binary(tm) and is_binary(pm) and String.downcase(tm) != String.downcase(pm) do
+      {:unprocessable, :conflicting_target_model,
+       "target_model ('#{tm}') and preferred_model ('#{pm}') do not match.",
+       "Pass target_model (or preferred_model) consistently so Techtree tests on one explicit model."}
+    else
+      {:ok, tm || pm}
+    end
+  end
+
   defp resolve_buyer_env_mode(:environments, _params, material),
     do: material[:env_mode] || "synthesized_env"
 
@@ -3523,9 +3778,24 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     do: material[:env_mode] || "codebase_rl:standard"
 
   defp resolve_buyer_env_mode(_skills, params, material) do
-    if synthesize_env_requested?(params) or material[:env_mode] == "synthesized_skill2env",
-      do: "synthesized_skill2env",
-      else: "supplied_cases"
+    cond do
+      adoption_gate_material?(material) ->
+        material[:env_mode] || "adoption_gate"
+
+      adoption_gate_requested?(params) ->
+        AdoptionGate.env_mode_for_tier(params["gate_tier"] || params["tier"] || params["env_mode"])
+
+      synthesize_env_requested?(params) or material[:env_mode] == "synthesized_skill2env" ->
+        "synthesized_skill2env"
+
+      true ->
+        "supplied_cases"
+    end
+  end
+
+  defp adoption_gate_material?(material) do
+    material[:skill_mode] == "adoption_gate" or
+      AdoptionGate.adoption_gate_env_mode?(material[:env_mode])
   end
 
   defp validate_preferred_model(:codebase_rl, _raw, material),
@@ -4203,17 +4473,36 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
         "type" => "object",
         "properties" => %{
           "skill_md" => %{"type" => "string"},
+          "mode" => %{
+            "type" => "string",
+            "enum" => ["uplift", "adoption_gate"]
+          },
+          "gate_tier" => %{
+            "type" => "string",
+            "enum" => ["standard", "extended", "deep"]
+          },
+          "current_skill_md" => %{"type" => "string"},
+          "proposed_skill_md" => %{"type" => "string"},
+          "target_model" => %{
+            "type" => "string",
+            "enum" => SkillsX402Promo.supported_model_ids()
+          },
+          "target_harness" => %{
+            "type" => "string",
+            "enum" => AdoptionGate.supported_harnesses()
+          },
           "cases" => %{
             "type" => "array",
-            "minItems" => 3,
             "items" => %{
               "type" => "object",
-              "required" => ["prompt", "answer", "wrong"],
+              "required" => ["prompt"],
               "properties" => %{
                 "id" => %{"type" => "string"},
+                "kind" => %{"type" => "string", "enum" => ["intervene", "back_off"]},
                 "prompt" => %{"type" => "string"},
                 "answer" => %{"type" => "string"},
-                "wrong" => %{"type" => "string"}
+                "wrong" => %{"type" => "string"},
+                "checks" => %{"type" => "array"}
               }
             }
           },
@@ -4230,7 +4519,13 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
           "synthesize_env" => %{"type" => "boolean"},
           "env_mode" => %{
             "type" => "string",
-            "enum" => ["supplied_cases", "synthesized_skill2env"]
+            "enum" => [
+              "supplied_cases",
+              "synthesized_skill2env",
+              "adoption_gate",
+              "adoption_gate_extended",
+              "adoption_gate_deep"
+            ]
           },
           "repo_url" => %{"type" => "string", "format" => "uri"},
           "traces" => %{
@@ -4446,6 +4741,9 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     preflight =
       SkillPreflight.assess(%{
         case_count: material[:case_count],
+        intervene_count: material[:intervene_count],
+        back_off_count: material[:back_off_count],
+        target_harness: material[:target_harness],
         skill_md: material[:skill_md],
         preferred_model: material[:preferred_model],
         target_effort: material[:target_effort],
@@ -4512,11 +4810,15 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       state: order.state,
       active: Order.active?(order),
       preferred_model: order.preferred_model,
+      target_model: order.preferred_model,
+      target_harness: safe_progress["target_harness"],
+      skill_mode: skill_mode_for_env_mode(runbook_meta.env_mode),
       target_effort: runbook_meta.target_effort,
       env_mode: runbook_meta.env_mode,
       repo_url: runbook_meta.repo_url,
       evaluation_mode: SkillsX402Promo.evaluation_mode_for(order.preferred_model),
       collateral_urls: order.collateral_urls || [],
+      adoption_gate_v1: safe_progress["adoption_gate_v1"],
       live_progress: safe_progress,
       progress_summary: LiveTelemetry.summary(order.state, safe_progress),
       preflight: skill_preflight_for_lane(lane, order, nil),
@@ -4588,6 +4890,10 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
   defp runbook_metadata(_),
     do: %{target_effort: nil, env_mode: "supplied_cases", repo_url: nil}
+
+  defp skill_mode_for_env_mode(env_mode) do
+    if AdoptionGate.adoption_gate_env_mode?(env_mode), do: "adoption_gate", else: "uplift"
+  end
 
   defp skill_preflight_for_lane(:skills, order, nil), do: SkillPreflight.from_order(order)
 
@@ -5009,6 +5315,21 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
           "success"
         ]
       },
+      adoption_gate_inline: %{
+        description:
+          "Paired-Contrast Skill Adoption Gate ($1 standard / $3 extended / $5 deep): POST mode: \"adoption_gate\", current_skill_md, proposed_skill_md, target_model, target_harness, and optional cases (with optional kind: \"intervene\" | \"back_off\" tags, or omitted for automatic paired synthesis). Returns an honest adoption_gate_v1 verdict (adopt_skill_patch, keep_current_skill, graduate_to_environment_check, or inconclusive), worst-case regression beside average gain, rollback command, and decision record.",
+        required: ["mode", "current_skill_md", "proposed_skill_md"],
+        optional: [
+          "gate_tier",
+          "target_model",
+          "target_harness",
+          "cases",
+          "target_effort",
+          "repo_url",
+          "webhook_url",
+          "title"
+        ]
+      },
       tar_gz_base64: %{
         description:
           "Archive option: POST material_archive_base64 (<= 5 MiB .tar.gz containing SKILL.md beside >= 3 cases/*.json or env_request.json / synthesize_env: true, plus optional references/, collateral/, and traces/*.jsonl).",
@@ -5139,11 +5460,23 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
   end
 
   defp put_lane_deliverables(body, _skills) do
-    Map.put(body, :coupled_env_deliverables, %{
+    body
+    |> Map.put(:adoption_gate, %{
+      schema_version: AdoptionGate.schema_version(),
+      pricing_tiers: %{
+        standard: %{price_usdc: "1.00", price_cents: 100, repeats: 3},
+        extended: %{price_usdc: "3.00", price_cents: 300, repeats: 5},
+        deep: %{price_usdc: "5.00", price_cents: 500, repeats: 8}
+      },
+      verdicts: AdoptionGate.valid_verdicts(),
+      supported_harnesses: AdoptionGate.supported_harnesses(),
+      output_schema: AdoptionGate.json_schema()
+    })
+    |> Map.put(:coupled_env_deliverables, %{
       schema: "techtree.skill-env.v1",
       snapshots: ["env/initial/", "env/final/"],
       description:
-        "Every completed Skill Uplift package bundles both the revised SKILL.md (plus SKILL.md.patch and ADOPTION.md) and coupled Initial Env -> Final Env snapshots (env_manifest.json, skillevaluator_report.json, untouched frozen_final SHA-256 proof, and targeted Final Env boundary regression probes)."
+        "Every completed Skill Uplift package bundles both the revised SKILL.md (plus SKILL.md.patch and ADOPTION.md) and coupled Initial Env -> Final Env snapshots (env_manifest.json, skillevaluator_report.json, untouched frozen_final SHA-256 proof, and targeted Final Env boundary regression probes). Adoption Gate runs also bundle rerun/adoption_gate_v1.json."
     })
   end
 
@@ -5460,9 +5793,14 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     sample_body =
       ~s({"skill_md":"# My Skill\\nValidate inputs before tool calls.","synthesize_env":true,"preferred_model":"gemini-4-neon","target_effort":"high"})
 
+    gate_body =
+      ~s({"mode":"adoption_gate","gate_tier":"standard","target_model":"gemini-4-neon","target_harness":"claude-code","current_skill_md":"# Baseline Skill\\nCheck logs before retrying.","proposed_skill_md":"# Candidate Skill\\nIntervene on crashed read-only workers; back off on healthy migrations."})
+
     %{
       regents_cli:
         "regents uplift pay --lane skills --rail x402 --skill ./SKILL.md --synthesize-env --model gemini-4-neon --wait",
+      adoption_gate_preflight_curl:
+        "curl -i -X POST #{endpoint} -H 'content-type: application/json' -d '#{gate_body}'",
       probe_402_curl: "curl -i -X POST #{endpoint} -H 'content-type: application/json' -d '{}'",
       preflight_dry_run_curl:
         "curl -i -X POST #{endpoint} -H 'content-type: application/json' -d '#{sample_body}'",

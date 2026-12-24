@@ -27,7 +27,7 @@ defmodule RegentsWeb.Techtree.OrdersLive do
   alias RegentsWeb.FormErrors
   alias RegentsWeb.Showcase.BreakUi
   alias RegentsWeb.Techtree.{BreakUiFixtures, CoreComponents, Format, Layouts, Outage, Services}
-  alias RegentsWeb.Techtree.Components.{SkillInsights, UpliftProcess}
+  alias RegentsWeb.Techtree.Components.{AdoptionGateEvidence, SkillInsights, UpliftProcess}
 
   @cancellable_states [:requested, :checking, :quoted, :accepted, :awaiting_payment]
   @orders_page_size 25
@@ -1224,6 +1224,9 @@ defmodule RegentsWeb.Techtree.OrdersLive do
           <dt>Preferred production model</dt>
           <dd>
             <code>{@order.preferred_model}</code><span
+              :if={present?((@order.live_progress || %{})["target_harness"])}
+              class="project-note"
+            > · harness <code>{(@order.live_progress || %{})["target_harness"]}</code></span><span
               :if={@order.runbook && present?(@order.runbook.target_effort)}
               class="project-note"
             > · {@order.runbook.target_effort} effort</span>
@@ -1253,6 +1256,12 @@ defmodule RegentsWeb.Techtree.OrdersLive do
         </div>
       </dl>
     </section>
+
+    <AdoptionGateEvidence.result_card
+      :if={is_map((@order.live_progress || %{})["adoption_gate_v1"])}
+      id="order-adoption-gate-result"
+      gate={(@order.live_progress || %{})["adoption_gate_v1"]}
+    />
 
     <section
       :if={@plan_form || @report_form || @plan_saved?}

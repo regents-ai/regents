@@ -20,6 +20,7 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
   alias Regents.Techtree.Factory
 
   alias Regents.Techtree.Factory.{
+    AdoptionGate,
     Order,
     SkillDiff,
     SkillPreflight
@@ -39,7 +40,7 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
     SkillsX402Controller
   }
 
-  alias RegentsWeb.Techtree.Components.{SkillInsights, UpliftProcess}
+  alias RegentsWeb.Techtree.Components.{AdoptionGateEvidence, SkillInsights, UpliftProcess}
 
   @impl true
   def mount(%{"id" => id} = params, _session, socket) do
@@ -316,8 +317,11 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
   defp resolve_delivered_size(_pkg, _artifacts), do: nil
 
   defp inspect_material_intake(%Order{lane: :skills} = order, bytes) when is_binary(bytes) do
+    env_mode = order.runbook && order.runbook.env_mode
+
     case Package.inspect_skills_intake(bytes,
-           allow_synthesized_env: Order.synthesized_env?(order)
+           allow_synthesized_env: Order.synthesized_env?(order),
+           allow_adoption_gate: AdoptionGate.adoption_gate_env_mode?(env_mode)
          ) do
       {:ok, info} -> info
       _ -> nil
@@ -352,6 +356,7 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
     |> maybe_put_map("adoption_md", pkg.adoption_md)
     |> maybe_put_map("env_evolution", pkg.env_evolution)
     |> maybe_put_map("specialization_verification", pkg.specialization_verification)
+    |> maybe_put_map("adoption_gate_v1", pkg.adoption_gate)
   end
 
   defp build_order_skill_diff(%Order{lane: :skills} = order, manifest, artifacts)
@@ -591,6 +596,9 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
                       <dt>Preferred model</dt>
                       <dd>
                         <code>{@order.preferred_model || "gemini-4-neon"}</code><span
+                          :if={present?((@order.live_progress || %{})["target_harness"])}
+                          class="project-note"
+                        > · harness <code>{(@order.live_progress || %{})["target_harness"]}</code></span><span
                           :if={@order.runbook && present?(@order.runbook.target_effort)}
                           class="project-note"
                         > · {@order.runbook.target_effort} effort</span>
@@ -644,6 +652,18 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
                     </ul>
                   </div>
                 </section>
+
+                <AdoptionGateEvidence.result_card
+                  :if={
+                    is_map(@delivered_manifest && @delivered_manifest["adoption_gate_v1"]) or
+                      is_map((@order.live_progress || %{})["adoption_gate_v1"])
+                  }
+                  id="track-adoption-gate-result"
+                  gate={
+                    (@delivered_manifest && @delivered_manifest["adoption_gate_v1"]) ||
+                      (@order.live_progress || %{})["adoption_gate_v1"]
+                  }
+                />
 
                 <SkillInsights.preflight_contract_card
                   :if={@preflight}

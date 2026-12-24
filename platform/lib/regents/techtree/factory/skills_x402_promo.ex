@@ -313,7 +313,15 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
   def description(cents \\ price_cents()) do
     price = format_cents_usdc(cents)
 
-    "Techtree Skill Uplift Promo ($#{price} USDC across Base x402, Arc x402/MPP, and Tempo MPP; full manual $#{price} refund available)"
+    "Techtree Skill Uplift & Adoption Gate ($#{price} USDC across Base x402, Arc x402/MPP, Tempo MPP, and Stripe Checkout; full $#{price} refund if we cannot verify a gain)"
+  end
+
+  @doc "Short human-readable description for Paired-Contrast Skill Adoption Gate runs (`$1–$5`)."
+  @spec adoption_gate_description(pos_integer()) :: String.t()
+  def adoption_gate_description(cents \\ price_cents()) do
+    price = format_cents_usdc(cents)
+
+    "Techtree Paired-Contrast Skill Adoption Gate ($#{price} across Base x402, Tempo MPP, and Stripe; compares current_skill_md vs proposed_skill_md on intervene/back-off pairs for your exact target model and harness)"
   end
 
   @doc "Commercial terms recorded on newly created promo orders."

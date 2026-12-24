@@ -9,6 +9,8 @@ defmodule Regents.Techtree.Factory.LiveTelemetry do
   model parity metadata, and verifier preflight checks.
   """
 
+  alias Regents.Techtree.Factory.AdoptionGate
+
   @blocked_key_fragments ~w(
     cent
     cogs
@@ -128,6 +130,7 @@ defmodule Regents.Techtree.Factory.LiveTelemetry do
     )
     |> maybe_put_sanitized_map("three_arm_scores", field(attrs, :three_arm_scores))
     |> maybe_put_sanitized_map("stats", field(attrs, :stats))
+    |> maybe_put_adoption_gate(field(attrs, :adoption_gate_v1) || field(attrs, :adoption_gate))
     |> maybe_put_preflight(field(attrs, :preflight) || field(attrs, :verifier_checks))
     |> Map.put("events", Enum.take(existing_events ++ [event], -@max_events))
     |> strip_internal_keys()
@@ -179,6 +182,8 @@ defmodule Regents.Techtree.Factory.LiveTelemetry do
     progress
     |> maybe_put_string("stop_reason", field(attrs, :stop_reason), 80)
     |> maybe_put_string("target_model", target_model, 160)
+    |> maybe_put_string("target_harness", field(attrs, :target_harness), 64)
+    |> maybe_put_string("skill_mode", field(attrs, :skill_mode), 32)
     |> maybe_put_string("proposer_model", field(attrs, :proposer_model), 160)
     |> maybe_put_string("gpu", field(attrs, :gpu), 32)
     |> maybe_put_string("search_mode", field(attrs, :search_mode), 48)
@@ -192,19 +197,27 @@ defmodule Regents.Techtree.Factory.LiveTelemetry do
   @doc "Recursively strips any internal cost/COGS/CU keys from a map or list."
   @spec strip_internal_keys(term()) :: term()
   def strip_internal_keys(map) when is_map(map) and not is_struct(map) do
-    Enum.reduce(map, %{}, fn {k, v}, acc ->
-      key_str = if is_atom(k), do: Atom.to_string(k), else: to_string(k)
-
-      if internal_cost_key?(key_str) do
-        acc
-      else
-        Map.put(acc, key_str, strip_internal_keys(v))
-      end
-    end)
+    Enum.reduce(map, %{}, &put_sanitized_entry/2)
   end
 
   def strip_internal_keys(list) when is_list(list), do: Enum.map(list, &strip_internal_keys/1)
   def strip_internal_keys(other), do: other
+
+  defp put_sanitized_entry({k, v}, acc) do
+    key_str = if is_atom(k), do: Atom.to_string(k), else: to_string(k)
+    put_sanitized_key_value(key_str, v, acc)
+  end
+
+  defp put_sanitized_key_value("adoption_gate_v1", v, acc) do
+    case AdoptionGate.sanitize(v) do
+      %{} = clean -> Map.put(acc, "adoption_gate_v1", clean)
+      nil -> acc
+    end
+  end
+
+  defp put_sanitized_key_value(key_str, v, acc) do
+    if internal_cost_key?(key_str), do: acc, else: Map.put(acc, key_str, strip_internal_keys(v))
+  end
 
   @doc "Granular numeric progress rank (0..15) combining `order.state` and `live_progress[\"stage\"]`."
   @spec stage_rank(atom(), map() | nil) :: non_neg_integer()
@@ -277,6 +290,8 @@ defmodule Regents.Techtree.Factory.LiveTelemetry do
       rounds_completed: length(rounds),
       stop_reason: lp["stop_reason"] || get_in(lp, ["plateau", "stop_reason"]),
       target_model: lp["target_model"],
+      target_harness: lp["target_harness"],
+      skill_mode: lp["skill_mode"],
       target_effort: lp["target_effort"],
       env_mode: lp["env_mode"],
       evaluation_mode: lp["evaluation_mode"],
@@ -285,6 +300,7 @@ defmodule Regents.Techtree.Factory.LiveTelemetry do
       stats: lp["stats"],
       env_evolution: lp["env_evolution"],
       specialization_verification: lp["specialization_verification"],
+      adoption_gate_v1: lp["adoption_gate_v1"],
       gpu: lp["gpu"],
       search_mode: lp["search_mode"],
       elapsed_seconds: lp["elapsed_seconds"],
@@ -622,6 +638,8 @@ defmodule Regents.Techtree.Factory.LiveTelemetry do
         "requested_model",
         "resolved_model",
         "target_effort",
+        "target_harness",
+        "skill_mode",
         "env_mode",
         "case_format",
         "evaluation_mode",
@@ -707,6 +725,17 @@ defmodule Regents.Techtree.Factory.LiveTelemetry do
 
   defp maybe_put_map(map, _key, nil), do: map
   defp maybe_put_map(map, key, m) when is_map(m), do: Map.put(map, key, m)
+
+  defp maybe_put_adoption_gate(map, nil), do: map
+
+  defp maybe_put_adoption_gate(map, raw) when is_map(raw) do
+    case AdoptionGate.sanitize(raw) do
+      %{} = clean -> Map.put(map, "adoption_gate_v1", clean)
+      nil -> map
+    end
+  end
+
+  defp maybe_put_adoption_gate(map, _other), do: map
 
   defp maybe_put_sanitized_map(map, _key, nil), do: map
 

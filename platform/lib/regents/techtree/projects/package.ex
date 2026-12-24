@@ -21,7 +21,7 @@ defmodule Regents.Techtree.Projects.Package do
   LongName entries) while verifying 512-byte header checksums.
   """
 
-  alias Regents.Techtree.Factory.PilotTrace
+  alias Regents.Techtree.Factory.{AdoptionGate, PilotTrace}
   alias Regents.Techtree.Projects.{Manifest, SpecializationVerification}
   alias Regents.Techtree.Projects.Package.Verified
 
@@ -102,6 +102,7 @@ defmodule Regents.Techtree.Projects.Package do
            ),
          final_cases <- extract_final_cases(files),
          {:ok, env_evolution} <- extract_env_evolution(files),
+         {:ok, adoption_gate} <- AdoptionGate.extract_from_files(files),
          {:ok, rerun_test} <- rerun_test(manifest, files),
          {:ok, spec_verif} <-
            SpecializationVerification.extract_and_verify(files, rerun_test, manifest["verdict"]),
@@ -124,7 +125,8 @@ defmodule Regents.Techtree.Projects.Package do
          selected_skill_md: selected_skill_md,
          final_cases: final_cases,
          env_evolution: env_evolution,
-         specialization_verification: spec_verif
+         specialization_verification: spec_verif,
+         adoption_gate: adoption_gate
        }}
     end
   end
@@ -187,13 +189,14 @@ defmodule Regents.Techtree.Projects.Package do
 
   def inspect_skills_intake(bytes, opts) do
     allow_synth? = Keyword.get(opts, :allow_synthesized_env, false)
+    allow_gate? = Keyword.get(opts, :allow_adoption_gate, false)
 
     with {:ok, tar} <- gunzip(bytes, @max_intake_unpacked),
          {:ok, %{entries: entries, files: files}} <- walk_tar(tar, :skills_pilot),
          true <- Enum.any?(entries, fn {_path, kind} -> kind == :file end),
          true <- map_size(files) <= 200,
-         :ok <- check_skills_pilot_files(files, allow_synth?) do
-      {:ok, build_skills_intake_inspection(bytes, files, allow_synth?)}
+         :ok <- check_skills_pilot_files(files, allow_synth?, allow_gate?) do
+      {:ok, build_skills_intake_inspection(bytes, files, allow_synth?, allow_gate?)}
     else
       false ->
         {:error, "The material archive holds no files or exceeds 200 files."}
@@ -203,30 +206,36 @@ defmodule Regents.Techtree.Projects.Package do
     end
   end
 
-  defp build_skills_intake_inspection(bytes, files, allow_synth?) do
+  defp build_skills_intake_inspection(bytes, files, allow_synth?, allow_gate?) do
     [skill_path] = for {path, _} <- files, Path.basename(path) == "SKILL.md", do: path
     root = archive_root(skill_path)
     sorted_files = Enum.sort_by(files, &elem(&1, 0))
     env_request = parse_env_request(files[root <> "env_request.json"])
+    gate_request = parse_env_request(files[root <> "adoption_gate_request.json"])
+    proposed_skill_md = files[root <> "PROPOSED_SKILL.md"]
     cases = inspect_intake_cases(sorted_files, root)
     collateral_files = inspect_collateral_files(sorted_files, root)
     trace_files = inspect_trace_files(sorted_files, root)
 
-    synth_declared? =
-      allow_synth? or
-        (is_map(env_request) and env_request["env_mode"] == "synthesized_skill2env")
-
-    env_mode = resolve_intake_env_mode(cases, synth_declared?)
+    gate_meta =
+      resolve_intake_gate_meta(allow_gate?, gate_request, proposed_skill_md, cases, allow_synth?, env_request)
 
     %{
       sha256: sha256(bytes),
       size: byte_size(bytes),
       root: root,
       skill_md: files[skill_path],
+      proposed_skill_md: proposed_skill_md,
+      skill_mode: gate_meta.skill_mode,
+      gate_tier: gate_meta.gate_tier,
+      target_harness: gate_meta.target_harness,
+      adoption_gate_request: gate_request,
       cases: cases,
       case_count: length(cases),
-      case_format: classify_case_format(cases, env_mode),
-      env_mode: env_mode,
+      intervene_count: Enum.count(cases, &(&1[:kind] == "intervene")),
+      back_off_count: Enum.count(cases, &(&1[:kind] == "back_off")),
+      case_format: classify_case_format(cases, gate_meta.env_mode),
+      env_mode: gate_meta.env_mode,
       env_request: env_request,
       collateral_files: collateral_files,
       has_collateral_files?: collateral_files != [],
@@ -237,6 +246,54 @@ defmodule Regents.Techtree.Projects.Package do
       paths: files |> Map.keys() |> Enum.map(&strip_root(&1, root)) |> Enum.sort()
     }
   end
+
+  defp resolve_intake_gate_meta(allow_gate?, gate_request, proposed_skill_md, cases, allow_synth?, env_request) do
+    if adoption_gate_archive?(allow_gate?, gate_request, proposed_skill_md) do
+      gate_tier = normalize_intake_tier(gate_request)
+
+      %{
+        skill_mode: "adoption_gate",
+        gate_tier: gate_tier,
+        target_harness: normalize_intake_harness(gate_request),
+        env_mode: AdoptionGate.env_mode_for_tier(gate_tier)
+      }
+    else
+      synth_declared? =
+        allow_synth? or (is_map(env_request) and env_request["env_mode"] == "synthesized_skill2env")
+
+      %{
+        skill_mode: "uplift",
+        gate_tier: nil,
+        target_harness: nil,
+        env_mode: resolve_intake_env_mode(cases, synth_declared?)
+      }
+    end
+  end
+
+  defp adoption_gate_archive?(allow_gate?, gate_request, proposed_raw) do
+    allow_gate? or is_map(gate_request) or non_blank_binary?(proposed_raw)
+  end
+
+  defp non_blank_binary?(value) when is_binary(value), do: String.trim(value) != ""
+  defp non_blank_binary?(_), do: false
+
+  defp normalize_intake_tier(%{"gate_tier" => raw}) do
+    case AdoptionGate.normalize_tier(raw) do
+      {:ok, tier} -> tier
+      _ -> "standard"
+    end
+  end
+
+  defp normalize_intake_tier(_), do: "standard"
+
+  defp normalize_intake_harness(%{"target_harness" => raw}) do
+    case AdoptionGate.validate_target_harness(raw) do
+      {:ok, harness} -> harness
+      _ -> AdoptionGate.default_harness()
+    end
+  end
+
+  defp normalize_intake_harness(_), do: AdoptionGate.default_harness()
 
   defp archive_root(skill_path) do
     case Path.dirname(skill_path) do
@@ -310,33 +367,60 @@ defmodule Regents.Techtree.Projects.Package do
 
   defp check_pilot_files(lane, files), do: Regents.Techtree.Factory.Materials.check(lane, files)
 
-  defp check_skills_pilot_files(files, allow_synthesized_env?) do
-    skills = for {path, _bytes} <- files, Path.basename(path) == "SKILL.md", do: path
-
-    with [skill] <- skills,
-         [_] <- Path.split(Path.dirname(skill)),
-         true <- String.valid?(files[skill]) and String.trim(files[skill]) != "",
-         root = if(Path.dirname(skill) == ".", do: "", else: Path.dirname(skill) <> "/"),
-         true <- Enum.all?(Map.keys(files), &String.starts_with?(&1, root)),
-         cases =
-           for(
-             {path, bytes} <- files,
-             Path.dirname(path) == root <> "cases" and Path.extname(path) == ".json" and
-               not String.starts_with?(Path.basename(path), "."),
-             do: bytes
-           ),
+  defp check_skills_pilot_files(files, allow_synthesized_env?, allow_adoption_gate? \\ false) do
+    with {:ok, root} <- validate_single_skill_root(files),
+         cases = collect_case_bytes(files, root),
          env_req = parse_env_request(files[root <> "env_request.json"]),
-         synth_declared? =
-           allow_synthesized_env? or
-             (is_map(env_req) and env_req["env_mode"] == "synthesized_skill2env"),
+         gate_req = parse_env_request(files[root <> "adoption_gate_request.json"]),
+         proposed_raw = files[root <> "PROPOSED_SKILL.md"],
+         gate_declared? = adoption_gate_archive?(allow_adoption_gate?, gate_req, proposed_raw),
+         :ok <- validate_adoption_gate_proposed(gate_declared?, proposed_raw),
+         synth_declared? = synth_allowed?(allow_synthesized_env?, gate_declared?, env_req),
          :ok <- validate_skills_cases_or_synth(cases, synth_declared?) do
       :ok
     else
       _ ->
         {:error,
-         "Include SKILL.md and either at least three cases/<id>.json files (classic {prompt, answer, wrong} or Skill2Env {prompt, checks}) OR opt into Skill2Env auto-synthesis (synthesize_env: true / env_request.json)."}
+         "Include SKILL.md and either at least three cases/<id>.json files (classic {prompt, answer, wrong} or Skill2Env {prompt, checks}), OR opt into Skill2Env auto-synthesis (synthesize_env: true / env_request.json), OR include PROPOSED_SKILL.md for Skill Adoption Gate."}
     end
   end
+
+  defp validate_single_skill_root(files) do
+    skills = for {path, _bytes} <- files, Path.basename(path) == "SKILL.md", do: path
+
+    with [skill] <- skills,
+         [_] <- Path.split(Path.dirname(skill)),
+         true <- String.valid?(files[skill]) and String.trim(files[skill]) != "",
+         root = archive_root(skill),
+         true <- Enum.all?(Map.keys(files), &String.starts_with?(&1, root)) do
+      {:ok, root}
+    else
+      _ -> :error
+    end
+  end
+
+  defp collect_case_bytes(files, root) do
+    cases_dir = root <> "cases"
+
+    for {path, bytes} <- files,
+        Path.dirname(path) == cases_dir and Path.extname(path) == ".json" and
+          not String.starts_with?(Path.basename(path), "."),
+        do: bytes
+  end
+
+  defp synth_allowed?(allow_synth?, gate_declared?, env_req) do
+    allow_synth? or gate_declared? or
+      (is_map(env_req) and env_req["env_mode"] == "synthesized_skill2env")
+  end
+
+  defp validate_adoption_gate_proposed(false, _proposed), do: :ok
+
+  defp validate_adoption_gate_proposed(true, proposed)
+       when is_binary(proposed) do
+    if String.valid?(proposed) and String.trim(proposed) != "", do: :ok, else: :error
+  end
+
+  defp validate_adoption_gate_proposed(true, _proposed), do: :error
 
   defp validate_skills_cases_or_synth([], true), do: :ok
 
@@ -366,6 +450,7 @@ defmodule Regents.Techtree.Projects.Package do
     %{
       path: rel_path,
       format: "rubric_checks",
+      kind: normalize_inspected_kind(parsed["kind"]),
       prompt: String.trim(prompt),
       checks: checks,
       checks_count: length(checks),
@@ -381,36 +466,64 @@ defmodule Regents.Techtree.Projects.Package do
     %{
       path: rel_path,
       format: "binary_exact",
+      kind: normalize_inspected_kind(parsed["kind"]),
       prompt: String.trim(prompt),
       answer: parsed["answer"],
       wrong: parsed["wrong"]
     }
   end
 
+  defp normalize_inspected_kind(kind) do
+    case AdoptionGate.normalize_case_kind(kind) do
+      {:ok, normalized} -> normalized
+      _ -> nil
+    end
+  end
+
   defp classify_case_format([], "synthesized_skill2env"), do: "synthesized"
-  defp classify_case_format([], _), do: "binary_exact"
 
-  defp classify_case_format(cases, _env_mode) do
-    formats = cases |> Enum.map(&Map.get(&1, :format, "binary_exact")) |> Enum.uniq()
+  defp classify_case_format(cases, env_mode) do
+    cond do
+      AdoptionGate.adoption_gate_env_mode?(env_mode) ->
+        "paired_contrast"
 
-    case formats do
-      [single] -> single
-      _ -> "mixed"
+      Enum.any?(cases, &(&1[:kind] in ["intervene", "back_off"])) ->
+        "paired_contrast"
+
+      cases == [] ->
+        "binary_exact"
+
+      true ->
+        formats = cases |> Enum.map(&Map.get(&1, :format, "binary_exact")) |> Enum.uniq()
+
+        case formats do
+          [single] -> single
+          _ -> "mixed"
+        end
     end
   end
 
   defp pilot_prompt(bytes) do
     case Jason.decode(bytes) do
-      {:ok, %{"prompt" => prompt, "answer" => answer, "wrong" => wrong} = data}
-      when map_size(data) == 3 ->
-        binary_case_prompt(prompt, answer, wrong)
+      {:ok, %{"prompt" => prompt, "answer" => answer, "wrong" => wrong} = data} ->
+        extra_keys = Map.keys(data) -- ["prompt", "answer", "wrong", "kind", "id"]
 
-      {:ok, %{"prompt" => prompt, "checks" => [_ | _] = checks}} ->
-        rubric_case_prompt(prompt, checks)
+        if extra_keys == [] and valid_optional_case_kind?(data["kind"]) do
+          binary_case_prompt(prompt, answer, wrong)
+        end
+
+      {:ok, %{"prompt" => prompt, "checks" => [_ | _] = checks} = data} ->
+        if valid_optional_case_kind?(data["kind"]) do
+          rubric_case_prompt(prompt, checks)
+        end
 
       _ ->
         nil
     end
+  end
+
+  defp valid_optional_case_kind?(kind) do
+    match?({:ok, _}, AdoptionGate.normalize_case_kind(kind))
   end
 
   defp binary_case_prompt(prompt, answer, wrong) do

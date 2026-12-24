@@ -381,7 +381,7 @@ defmodule Regents.Techtree.Billing.RailCoordinator do
   end
 
   defp build_stripe_reserve_attrs(lane, material, buyer_attrs) do
-    mode_or_tier = material[:model_tier] || material[:autofa_mode]
+    mode_or_tier = resolve_stripe_mode_or_tier(material, buyer_attrs)
     price_cents = buyer_attrs[:price_cents] || SelfServe.price_cents_for_mode(lane, mode_or_tier)
 
     cogs_cap =
@@ -401,10 +401,18 @@ defmodule Regents.Techtree.Billing.RailCoordinator do
       material_sha256: material.sha256,
       material_size: material.size,
       stripe_expires_at: expires_dt,
-      env_mode: material[:env_mode],
+      env_mode: buyer_attrs[:env_mode] || material[:env_mode],
       repo_url: material[:repo_url] || buyer_attrs[:repo_url],
-      case_format: material[:case_format]
+      case_format: buyer_attrs[:case_format] || material[:case_format]
     })
+  end
+
+  defp resolve_stripe_mode_or_tier(material, buyer_attrs) do
+    material[:model_tier] ||
+      material[:autofa_mode] ||
+      material[:gate_tier] ||
+      buyer_attrs[:env_mode] ||
+      material[:env_mode]
   end
 
   defp charge_prepared_spt_order(order, newly_created?, lane, cfg, cred, spt_hash, spt_digest) do
@@ -661,27 +669,8 @@ defmodule Regents.Techtree.Billing.RailCoordinator do
   end
 
   defp open_and_bind_checkout(order, lane, cfg, success_url, cancel_url, expires_dt) do
-    price_id =
-      case lane do
-        :skills ->
-          cfg.skills_price_id
-
-        :environments ->
-          cfg.environments_price_id
-
-        :evals ->
-          cfg.evals_price_id
-
-        :trace_autofa ->
-          if order.accepted_max_cents == SelfServe.price_cents(:trace_autofa),
-            do: cfg.trace_autofa_price_id,
-            else: nil
-
-        :codebase_rl ->
-          if order.accepted_max_cents == SelfServe.price_cents(:codebase_rl),
-            do: cfg.codebase_rl_price_id,
-            else: nil
-      end
+    price_id = checkout_price_id(lane, order, cfg)
+    {product_name, product_description} = checkout_product_copy(lane, order)
 
     session_params = %{
       order_id: order.id,
@@ -689,8 +678,8 @@ defmodule Regents.Techtree.Billing.RailCoordinator do
       lane: lane,
       amount_cents: order.accepted_max_cents,
       material_sha256: order.material_sha256,
-      product_name: SelfServe.product_name(lane),
-      product_description: SelfServe.description(lane, order.accepted_max_cents),
+      product_name: product_name,
+      product_description: product_description,
       success_url: append_order_id(success_url, order.id),
       cancel_url: append_order_id(cancel_url, order.id),
       expires_at: DateTime.to_unix(expires_dt),
@@ -744,6 +733,40 @@ defmodule Regents.Techtree.Billing.RailCoordinator do
          Factory.format_error(reason, "Could not bind Stripe checkout session to order."),
          "Retry with the same request_id."}
     end
+  end
+
+  defp checkout_price_id(:environments, _order, cfg), do: cfg.environments_price_id
+  defp checkout_price_id(:evals, _order, cfg), do: cfg.evals_price_id
+
+  defp checkout_price_id(:skills, order, cfg) do
+    if order.accepted_max_cents == SelfServe.price_cents(:skills), do: cfg.skills_price_id
+  end
+
+  defp checkout_price_id(:trace_autofa, order, cfg) do
+    if order.accepted_max_cents == SelfServe.price_cents(:trace_autofa),
+      do: cfg.trace_autofa_price_id
+  end
+
+  defp checkout_price_id(:codebase_rl, order, cfg) do
+    if order.accepted_max_cents == SelfServe.price_cents(:codebase_rl),
+      do: cfg.codebase_rl_price_id
+  end
+
+  defp checkout_product_copy(:skills, order) do
+    env_mode = order.runbook && order.runbook.env_mode
+
+    if Regents.Techtree.Factory.AdoptionGate.adoption_gate_env_mode?(env_mode) do
+      {"Techtree Skill Adoption Gate",
+       Regents.Techtree.Factory.SkillsX402Promo.adoption_gate_description(
+         order.accepted_max_cents
+       )}
+    else
+      {SelfServe.product_name(:skills), SelfServe.description(:skills, order.accepted_max_cents)}
+    end
+  end
+
+  defp checkout_product_copy(lane, order) do
+    {SelfServe.product_name(lane), SelfServe.description(lane, order.accepted_max_cents)}
   end
 
   defp resume_existing_stripe_order(%Order{paid_at: %DateTime{}} = existing, _, _, _, _, _) do

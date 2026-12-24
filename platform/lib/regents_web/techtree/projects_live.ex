@@ -51,7 +51,13 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
     Services
   }
 
-  alias RegentsWeb.Techtree.Components.{ShareDialog, SkillInsights, UpliftProcess}
+  alias RegentsWeb.Techtree.Components.{
+    AdoptionGateEvidence,
+    ShareDialog,
+    SkillInsights,
+    UpliftProcess
+  }
+
   alias RegentsWeb.Techtree.ShareCard.Story
 
   @projects_page_size 25
@@ -727,6 +733,15 @@ defmodule RegentsWeb.Techtree.ProjectsLive do
       }
       id="project-env-evolution"
       env_evolution={@manifest["env_evolution"] || @order_live_progress["env_evolution"]}
+    />
+
+    <AdoptionGateEvidence.result_card
+      :if={
+        is_map(@manifest["adoption_gate_v1"]) or
+          is_map(@order_live_progress["adoption_gate_v1"])
+      }
+      id="project-adoption-gate-result"
+      gate={@manifest["adoption_gate_v1"] || @order_live_progress["adoption_gate_v1"]}
     />
 
     <SkillInsights.specialization_verification_card

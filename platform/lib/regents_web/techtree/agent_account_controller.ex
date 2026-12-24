@@ -123,6 +123,7 @@ defmodule RegentsWeb.Techtree.AgentAccountController do
       skill_patch: manifest["skill_patch"],
       env_evolution: manifest["env_evolution"],
       specialization_verification: manifest["specialization_verification"],
+      adoption_gate_v1: manifest["adoption_gate_v1"],
       deployment_recommendation: deployment_recommendation(project, adoption_rows),
       rerun_test: rerun_test,
       scoring: if(is_map(rerun_test), do: rerun_test["scoring"]),
