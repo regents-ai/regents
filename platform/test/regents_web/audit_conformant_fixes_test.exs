@@ -179,6 +179,7 @@ defmodule RegentsWeb.AuditConformantFixesTest do
         assigns: %{
           __changed__: %{},
           product: :cloak_download,
+          async_gens: %{cloak_latest_release: 1},
           cloak_checksums: frozen,
           cloak_release_tag: frozen.tag
         }
@@ -186,7 +187,7 @@ defmodule RegentsWeb.AuditConformantFixesTest do
 
       assert {:noreply, updated} =
                MarketingProductLive.handle_async(
-                 :cloak_latest_release,
+                 {:cloak_latest_release, 1},
                  {:ok, {:ok, %{tag: "0.9.0-1"}}},
                  socket
                )

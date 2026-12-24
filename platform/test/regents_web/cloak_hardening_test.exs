@@ -1207,7 +1207,7 @@ defmodule RegentsWeb.CloakHardeningTest do
 
         assert Cloak.platform_releases_etag_for_request() == "W/\"etag-v9\""
 
-        # 5. LiveView handle_async(:cloak_platform_releases, ...) marks :cloak_platform_releases changed and renders new URLs
+        # 5. A current release refresh updates the Windows and Linux download links.
         initial_platforms = %{
           windows: %{win_live | tag: "windows-0.11.0-beta.1", version: "0.11.0"},
           linux: %{lin_live | tag: "linux-0.11.0-beta.1", version: "0.11.0"}
@@ -1217,6 +1217,7 @@ defmodule RegentsWeb.CloakHardeningTest do
           assigns: %{
             __changed__: %{},
             product: :cloak_download_hub,
+            async_gens: %{cloak_platform_releases: 1},
             cloak_checksums: Cloak.release_checksums(),
             cloak_platform_releases: initial_platforms
           }
@@ -1224,7 +1225,7 @@ defmodule RegentsWeb.CloakHardeningTest do
 
         assert {:noreply, updated_hub} =
                  RegentsWeb.MarketingProductLive.handle_async(
-                   :cloak_platform_releases,
+                   {:cloak_platform_releases, 1},
                    {:ok, {:ok, complete}},
                    hub_socket
                  )
@@ -1247,13 +1248,14 @@ defmodule RegentsWeb.CloakHardeningTest do
           assigns: %{
             __changed__: %{},
             product: :cloak_download,
+            async_gens: %{cloak_platform_releases: 1},
             cloak_platform_releases: initial_platforms
           }
         }
 
         assert {:noreply, unchanged_dl} =
                  RegentsWeb.MarketingProductLive.handle_async(
-                   :cloak_platform_releases,
+                   {:cloak_platform_releases, 1},
                    {:ok, {:ok, complete}},
                    dl_socket
                  )
