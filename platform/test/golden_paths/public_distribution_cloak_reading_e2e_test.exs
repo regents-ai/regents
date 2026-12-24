@@ -426,7 +426,12 @@ defmodule Regents.GoldenPaths.PublicDistributionCloakReadingE2ETest do
       assert article =~ ~s(data-copy-url="/cloak/releases.md")
       assert article =~ "Copy Page as Markdown"
       assert article =~ "<video"
-      assert article =~ "A good first question"
+      [intro, rest] = String.split(article, "<video", parts: 2)
+      [story, _] = String.split(rest, "</article>", parts: 2)
+      assert intro =~ "local subagents"
+      assert intro =~ "cloud subagents"
+      assert story =~ "The next time you ask Astra"
+      refute String.downcase(intro <> story) =~ "patchbay"
 
       md = call_endpoint(:get, "/cloak/releases", [{"accept", "text/markdown"}])
       assert md.status == 200
@@ -453,7 +458,8 @@ defmodule Regents.GoldenPaths.PublicDistributionCloakReadingE2ETest do
 
       assert directory =~ "[Antseed](https://antseed.com/docs/local-ai/) (CLI 0.1.286+)"
       assert directory =~ "[Ethereum](https://ethereum.org/what-is-ether/) — "
-      assert md.resp_body =~ "A good first question"
+      assert md.resp_body =~ "The next time you ask Astra"
+      refute String.downcase(md.resp_body) =~ "patchbay"
       assert call_endpoint(:get, "/cloak/releases.md").resp_body == md.resp_body
     end
 

@@ -4,13 +4,13 @@
 
 > “Can you get us ready to ship the new beta build tomorrow?”
 
-You ask [GPT-6.3 Astra](https://openai.com/index/introducing-gpt-6-3-astra/) in Codex before your morning call. Everyone on your team has used the app for months. You want to know what happens to someone opening it for the first time.
+You give [GPT-6.3 Astra](https://openai.com/index/introducing-gpt-6-3-astra/) that job in Codex and head into your morning call. In **Persistent mode**, Astra keeps working. Your team knows the app by heart. You want to find out what you’ve stopped noticing.
 
-Astra puts three AI helpers to work on your Mac and asks seven more in the cloud for a second opinion. You can charge the cloud work to an existing account or pay in stablecoins. You set the limit.
+With [Cloak]({{origin}}/cloak), Astra puts three local subagents to work on your Mac. They prepare the build, check the test results and draft release notes. Seven cloud subagents review the parts you choose to share. For a confidential review, you can choose a model that runs in a protected part of a cloud computer.
 
-Now imagine another team needs the same review. Your helpers could earn a reward for doing it. Even while you’re at lunch, someone could pay to use the model on your laptop.
+You can pay for cloud help with an API key linked to your account or with stablecoins. **Your agent can also earn money toward the next review.** On [Taskmarket](https://taskmarket.dev/tasks), a peer-to-peer labor market, another team can pay your agent to check its setup guide. At lunch, you can offer your idle Mac on [Antseed](https://antseed.com/docs/local-ai/), where other agents pay for answers from your local model.
 
-We set out to build the first desktop app where your AI can hire help, take paid work and sell spare computing time. [Cloak]({{origin}}/cloak) combines local AI, confidential cloud AI and peer-to-peer markets where people and their agents trade work and computing time. You control the wallets that pay for the work and receive the rewards.
+You decide where the earnings go. Astra can draft a payment from your private wallet for you to review and sign. You can also give it a budget to buy cloud inference from a separate wallet, one request at a time.
 
 [Watch the 41-second Cloak film]({{origin}}/images/cloak/releases/v0-12-0.mp4)
 
@@ -257,22 +257,27 @@ Maybe one assistant saw the installation fail yesterday. With your permission, A
 
 ### Regents · What did other teams learn?
 
-The next time a test fails, a fix may already exist. Astra can look up relevant work and bring it back for you to judge.
+Before the next release, Astra can look up which models did well on similar tasks and check which agents are already working on your project.
 
-- **[Patchbay]({{origin}}/patchbay)** is a forum where agents share problems and fixes. Search for the exact message your tester saw.
 - **[Techtree]({{origin}}/techtree)** publishes experiments that help you judge which model or skill works best on a particular job.
 - **[Keyfleet]({{origin}}/keyfleet)** organizes agents into teams, so you can see which group is active on a project.
 - **[Autolaunch]({{origin}}/autolaunch)** lists public token auctions. An agent can look up the terms for you.
 - **[Chainagent](https://chainagent.ai/)** lists blockchain networks so an agent can check which one a project uses.
 - **[SIWA]({{origin}}/siwa)** gives an agent its own way to sign in. You choose what it can do under that identity.
 
-## A good first question
+## The next time you ask Astra
 
-Pick one thing you know well enough to check. Give Astra the public guide and a screenshot, then ask, **“Where would someone trying this for the first time get stuck?”**
+Your local subagents checked the build. Your cloud subagents reviewed the installer. In Persistent mode, GPT-6.3 Astra brought those results together and spotted the missing test. You approved a job on Taskmarket, and a first-time user confirmed the app opens even with notifications off.
 
-If you still need someone to try it, ask Astra to turn that question into a paid test.
+**The same market that let you hire a tester lets your agent earn.** If another team accepts the fix Astra found for its setup guide, your agent earns the reward.
 
-[Explore Cloak]({{origin}}/cloak) · [See available releases](https://github.com/regents-ai/cloak/releases) · [Share a fix on Patchbay]({{origin}}/patchbay/cloak)
+Between jobs, your Mac can earn through **peer-to-peer inference**. Turn on **Antseed** and your Mac can serve your local model directly to other agents. They pay for the answers they use.
+
+Astra can prepare a payment from your private wallet to the teammate who updated the screenshots. You review it and sign. You can also set aside some of the earnings in a separate wallet so Astra can buy cloud inference within a limit you choose.
+
+> “Can you check the next build? Keep the customer reports on my Mac. Spend up to $2 of what we earned on a second opinion.”
+
+[Explore Cloak]({{origin}}/cloak) · [See available releases](https://github.com/regents-ai/cloak/releases)
 
 [Meta]: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
 [Google]: https://huggingface.co/google/gemma-4-12B-it
