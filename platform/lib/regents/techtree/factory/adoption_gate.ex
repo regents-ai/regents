@@ -396,7 +396,8 @@ defmodule Regents.Techtree.Factory.AdoptionGate do
             "human_rescue_minutes" => %{
               "type" => "number",
               "minimum" => 0,
-              "description" => "Minutes of human intervention including rule-maintenance overhead."
+              "description" =>
+                "Minutes of human intervention including rule-maintenance overhead."
             },
             "total_cost_usd" => %{
               "type" => "number",
@@ -499,18 +500,23 @@ defmodule Regents.Techtree.Factory.AdoptionGate do
 
   @doc """
   Extracts and verifies an optional `adoption_gate_v1` payload from a delivered
-  package's unpacked file map (`rerun/adoption_gate_v1.json` or
-  `adoption_gate_v1.json`). Rejects packages containing internal CU/COGS keys
-  or malformed verdict/metric fields.
+  package's unpacked file map (`rerun/adoption_gate_v1.json`,
+  `adoption_gate_v1.json`, or legacy `rerun/adoption_gate.json`). Rejects
+  packages containing internal CU/COGS keys or malformed verdict/metric fields.
   """
   @spec extract_from_files(map()) :: {:ok, map() | nil} | {:error, String.t()}
   def extract_from_files(files) when is_map(files) do
-    case files["rerun/adoption_gate_v1.json"] || files["adoption_gate_v1.json"] do
+    raw =
+      files["rerun/adoption_gate_v1.json"] ||
+        files["adoption_gate_v1.json"] ||
+        files["rerun/adoption_gate.json"]
+
+    case raw do
       nil ->
         {:ok, nil}
 
-      raw when is_binary(raw) and byte_size(raw) <= @max_payload_bytes ->
-        with {:ok, decoded} <- decode_json_object(raw),
+      bytes when is_binary(bytes) and byte_size(bytes) <= @max_payload_bytes ->
+        with {:ok, decoded} <- decode_json_object(bytes),
              :ok <- reject_internal_cost_keys(decoded) do
           verify(decoded)
         end
@@ -635,12 +641,30 @@ defmodule Regents.Techtree.Factory.AdoptionGate do
     if Map.has_key?(@verdicts, trimmed) do
       {:ok, trimmed}
     else
-      {:error,
-       "adoption_gate_v1 verdict must be one of #{Enum.join(valid_verdicts(), ", ")}."}
+      {:error, "adoption_gate_v1 verdict must be one of #{Enum.join(valid_verdicts(), ", ")}."}
     end
   end
 
   defp check_verdict(_), do: {:error, "adoption_gate_v1 verdict is required."}
+
+  defp check_harness_value(raw) when is_binary(raw) do
+    normalized = raw |> String.trim() |> String.downcase()
+
+    cond do
+      normalized == "" ->
+        {:ok, @default_harness}
+
+      normalized in @supported_harnesses ->
+        {:ok, normalized}
+
+      Regex.match?(~r/\A[a-z0-9][a-z0-9._-]{0,63}\z/, normalized) ->
+        {:ok, normalized}
+
+      true ->
+        {:error,
+         "target_harness '#{String.slice(String.trim(raw), 0, 60)}' is not a valid harness identifier."}
+    end
+  end
 
   defp check_harness_value(raw) do
     case validate_target_harness(raw) do
@@ -770,10 +794,17 @@ defmodule Regents.Techtree.Factory.AdoptionGate do
          {:ok, kind} <- check_paired_kind(item["kind"], idx),
          {:ok, summary} <- check_non_empty_string(item["summary"], "paired_cases[#{idx}].summary"),
          {:ok, base} <-
-           check_non_empty_string(item["baseline_outcome"], "paired_cases[#{idx}].baseline_outcome"),
+           check_non_empty_string(
+             item["baseline_outcome"],
+             "paired_cases[#{idx}].baseline_outcome"
+           ),
          {:ok, cand} <-
-           check_non_empty_string(item["candidate_outcome"], "paired_cases[#{idx}].candidate_outcome"),
-         {:ok, delta} <- check_finite_number(item["delta_pp"] || 0.0, "paired_cases[#{idx}].delta_pp"),
+           check_non_empty_string(
+             item["candidate_outcome"],
+             "paired_cases[#{idx}].candidate_outcome"
+           ),
+         {:ok, delta} <-
+           check_finite_number(item["delta_pp"] || 0.0, "paired_cases[#{idx}].delta_pp"),
          {:ok, status} <- check_paired_status(item["status"], idx) do
       default_label =
         if kind == "intervene", do: "When to intervene", else: "When to back off"
@@ -808,8 +839,7 @@ defmodule Regents.Techtree.Factory.AdoptionGate do
     if trimmed in ["helped", "backed_off", "regressed", "unchanged"] do
       {:ok, trimmed}
     else
-      {:error,
-       "paired_cases[#{idx}].status must be helped, backed_off, regressed, or unchanged."}
+      {:error, "paired_cases[#{idx}].status must be helped, backed_off, regressed, or unchanged."}
     end
   end
 
@@ -1179,7 +1209,8 @@ defmodule Regents.Techtree.Factory.AdoptionGate do
          %{total_cases: n, intervene_count: i, back_off_count: b},
          price
        ),
-       do: "Ready for $#{price} Adoption Gate — #{n} custom case(s) (#{i} intervene, #{b} back-off)."
+       do:
+         "Ready for $#{price} Adoption Gate — #{n} custom case(s) (#{i} intervene, #{b} back-off)."
 
   defp gate_headroom_label(false, false, false, _parsed, _price),
     do: "Paste both current_skill_md and proposed_skill_md to run a $0 diff check."
@@ -1331,12 +1362,13 @@ defmodule Regents.Techtree.Factory.AdoptionGate do
       comp ->
         gain = delta_pp(comp)
 
-        snippet = """
-        # Enforce index + RLS filter guard deterministically instead of prose:
-        sqlfluff lint migrations/ --rules LT01,AM04 && \\
-        python3 scripts/check_rls_filter_only.py --allow-indexed-tenant-select
-        """
-        |> String.trim()
+        snippet =
+          """
+          # Enforce index + RLS filter guard deterministically instead of prose:
+          sqlfluff lint migrations/ --rules LT01,AM04 && \\
+          python3 scripts/check_rls_filter_only.py --allow-indexed-tenant-select
+          """
+          |> String.trim()
 
         gate = %{
           "schema_version" => @schema_version,
@@ -1471,8 +1503,7 @@ defmodule Regents.Techtree.Factory.AdoptionGate do
             "human_rescue_minutes" => 18.0,
             "total_cost_usd" => 1.0
           },
-          "rollback_command" =>
-            "git checkout -- skills/react-best-practices/SKILL.md",
+          "rollback_command" => "git checkout -- skills/react-best-practices/SKILL.md",
           "paired_cases" => [
             %{
               "case_id" => "editor-toolbar-icons",

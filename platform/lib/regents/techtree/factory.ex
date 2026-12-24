@@ -1411,6 +1411,7 @@ defmodule Regents.Techtree.Factory do
           staged =
             staged
             |> maybe_record_specialization_progress(verified.specialization_verification, actor)
+            |> maybe_record_adoption_gate_progress(verified.adoption_gate, actor)
             |> maybe_publish_staged_fileverse(verified, sha, actor)
 
           final = maybe_auto_release_x402(staged, verified, bytes, sha, job, actor)
@@ -1449,6 +1450,27 @@ defmodule Regents.Techtree.Factory do
       stage: if(vetoed?, do: "review", else: "auditor"),
       message: msg,
       specialization_verification: spec_verif
+    }
+
+    case push_order_progress(order, attrs, actor: actor) do
+      {:ok, updated} -> updated
+      _ -> order
+    end
+  end
+
+  defp maybe_record_adoption_gate_progress(order, nil, _actor), do: order
+
+  defp maybe_record_adoption_gate_progress(order, %{} = gate, %SystemActor{} = actor) do
+    label = gate["verdict_label"] || gate["verdict"] || "Verified"
+    model = gate["target_model"]
+    harness = gate["target_harness"]
+
+    attrs = %{
+      stage: "packaging",
+      message: "Adoption Gate verified: #{label} on #{model} (#{harness}).",
+      adoption_gate_v1: gate,
+      target_harness: harness,
+      skill_mode: "adoption_gate"
     }
 
     case push_order_progress(order, attrs, actor: actor) do
