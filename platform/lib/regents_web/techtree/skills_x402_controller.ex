@@ -369,17 +369,22 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
     price_usdc = tier |> AdoptionGate.price_cents_for_tier() |> SkillsX402Promo.price_usdc()
     target_model = resolve_skill_check_model(params)
     target_effort = resolve_skill_check_effort(params, target_model)
-    model_tier = SkillsX402Promo.tier_for_model(target_model, target_effort)
+    model_tier = SkillsX402Promo.tier_for_model(target_model)
     target_harness = resolve_skill_check_harness(params)
 
     resolved_profiles =
       SkillsX402Promo.resolve_target_profiles(%{
+        "skill_name" => Map.get(params, "skill_name") || Map.get(params, "title"),
+        "current_skill_md" => Map.get(params, "current_skill_md") || Map.get(params, "skill_md"),
+        "proposed_skill_md" => Map.get(params, "proposed_skill_md"),
         "target_model" => target_model,
         "target_effort" => target_effort,
         "target_harness" => target_harness,
         "target_tiers" => Map.get(params, "target_tiers"),
         "target_profiles" => Map.get(params, "target_profiles")
       })
+
+    deliverable_variants = Enum.map(resolved_profiles, & &1["variant_id"])
 
     conn
     |> ExactResponse.put_api_headers()
@@ -397,6 +402,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       model_tier: model_tier,
       target_harness: target_harness,
       resolved_profiles: resolved_profiles,
+      deliverable_variants: deliverable_variants,
       available_tiers: SkillsX402Promo.model_tiers(),
       depth: depth_label_for_tier(tier),
       price_usdc: price_usdc,
@@ -422,6 +428,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
         model_tier: model_tier,
         target_harness: target_harness,
         profile_count: length(resolved_profiles),
+        deliverable_variants: deliverable_variants,
         recommended_next_call:
           if(preview.ready?, do: "techtree_check_skill(dry_run=false)", else: "fix_inputs_first"),
         cli_command: "regents techtree skills check --stdin"
