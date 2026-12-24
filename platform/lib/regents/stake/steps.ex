@@ -8,7 +8,7 @@ defmodule Regents.Stake.Steps do
   is valid and its warning acknowledged. An approval is a step whenever the
   last reading does not show enough allowance for this wallet, including when
   the allowance could not be read. The approval is unlimited, so it is asked
-  for once per wallet.
+  for once per wallet. The optional funded route uses an exact approval instead.
   """
 
   alias RegentChain.{Address, Call, Review}
@@ -110,6 +110,32 @@ defmodule Regents.Stake.Steps do
     end
   end
 
+  @doc """
+  An optional funding route for a reviewed stake. The stake (including its
+  acknowledged receiver) stays identical. This approval covers just that stake,
+  even when the wallet already has a standing allowance for local staking.
+  """
+  def funding_review(%{inputs: %{"action" => "stake"}} = review, %{paused: false} = staking) do
+    with %{data: _} = stake <- Review.find(review, "stake"),
+         {:ok, amount} <- Actions.parse_amount(review.inputs["amount"]),
+         raw when is_binary(raw) <- Map.get(staking, :remaining_capacity_raw),
+         {capacity, ""} <- Integer.parse(raw),
+         true <- amount <= capacity do
+      %{
+        id: review.id,
+        signer: review.signer,
+        chain: review.chain,
+        inputs: review.inputs,
+        approval: approval(amount),
+        stake: stake
+      }
+    else
+      _unavailable -> nil
+    end
+  end
+
+  def funding_review(_review, _staking), do: nil
+
   defp claim_steps(signer),
     do: [
       step("claim_usdc", [signer]),
@@ -120,12 +146,12 @@ defmodule Regents.Stake.Steps do
   defp step(name, arguments),
     do: Review.step(name, Abi.staking_address(), Call.encode(Map.fetch!(@calls, name), arguments))
 
-  defp approval,
+  defp approval(amount \\ @unlimited),
     do:
       Review.step(
         "approve",
         Abi.stake_token_address(),
-        Call.encode(@approve, [Abi.staking_address(), @unlimited])
+        Call.encode(@approve, [Abi.staking_address(), amount])
       )
 
   @doc """
