@@ -245,7 +245,6 @@ defmodule RegentsWeb.Cloak.CloakLive do
                 <use href="#mark-crown" />
               </svg>
               <span class="release-map__wordmark">Cloak</span>
-              <a class="release-map__read" href="#cloak-journey">Explore the four modes ↓</a>
             </div>
             <Cloak.Releases.project_columns />
           </section>

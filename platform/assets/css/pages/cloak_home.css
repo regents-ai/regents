@@ -110,7 +110,7 @@
 }
 .cloak-home .release-map { margin-top: clamp(22px, 2.5cqw, 36px); }
 .cloak-home .release-map__center { color: var(--iris); }
-.cloak-home .release-map__center .release-map__read { margin-block-start: .38cqw; }
+.cloak-home .release-map__wordmark { color: light-dark(var(--iris), var(--palette-white)); }
 .cloak-home .release-map h2 {
   font-weight: 620;
   letter-spacing: -.03em;
