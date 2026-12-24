@@ -455,6 +455,33 @@ defmodule Regents.Techtree.Factory.AdoptionGate do
             "limiting_assumption_note" => %{"type" => "string", "minLength" => 1},
             "reopen_trigger" => %{"type" => "string", "minLength" => 1}
           }
+        },
+        "simple_summary" => %{
+          "type" => "object",
+          "additionalProperties" => false,
+          "required" => ["headline", "next_step", "for_agents"],
+          "properties" => %{
+            "headline" => %{"type" => "string", "minLength" => 1},
+            "next_step" => %{"type" => "string", "minLength" => 1},
+            "for_agents" => %{
+              "type" => "object",
+              "additionalProperties" => false,
+              "required" => [
+                "recommended_action",
+                "safe_to_adopt",
+                "rollback_command",
+                "target_model",
+                "target_harness"
+              ],
+              "properties" => %{
+                "recommended_action" => %{"type" => "string", "enum" => valid_verdicts()},
+                "safe_to_adopt" => %{"type" => "boolean"},
+                "rollback_command" => %{"type" => "string"},
+                "target_model" => %{"type" => "string"},
+                "target_harness" => %{"type" => "string"}
+              }
+            }
+          }
         }
       }
     }
@@ -571,24 +598,101 @@ defmodule Regents.Techtree.Factory.AdoptionGate do
           "Measured only on #{target_model} in #{target_harness}; do not assume transfer to other models or harnesses."
         )
 
-      {:ok,
-       %{
-         "schema_version" => @schema_version,
-         "verdict" => verdict,
-         "verdict_label" => meta.label,
-         "target_model" => target_model,
-         "target_harness" => target_harness,
-         "transfer_scope" => transfer_scope,
-         "environment_check_snippet" => snippet,
-         "headline_metrics" => metrics,
-         "rollback_command" => rollback,
-         "paired_cases" => paired_cases,
-         "decision_record" => decision_record
-       }}
+      payload = %{
+        "schema_version" => @schema_version,
+        "verdict" => verdict,
+        "verdict_label" => meta.label,
+        "target_model" => target_model,
+        "target_harness" => target_harness,
+        "transfer_scope" => transfer_scope,
+        "environment_check_snippet" => snippet,
+        "headline_metrics" => metrics,
+        "rollback_command" => rollback,
+        "paired_cases" => paired_cases,
+        "decision_record" => decision_record
+      }
+
+      {:ok, Map.put(payload, "simple_summary", plain_summary(payload))}
     end
   end
 
   def verify(_), do: {:error, "adoption_gate_v1 payload must be a JSON object."}
+
+  @doc """
+  Builds a concise plain-English summary for human website/Cloak readers plus a
+  compact machine-actionable `for_agents` block for automated callers.
+  """
+  @spec plain_summary(map()) :: map()
+  def plain_summary(%{} = gate) do
+    verdict = Map.get(gate, "verdict") || "inconclusive"
+    model = Map.get(gate, "target_model") || "tested model"
+    harness = Map.get(gate, "target_harness") || @default_harness
+    metrics = map_or_empty(Map.get(gate, "headline_metrics"))
+    worst = map_or_empty(Map.get(metrics, "worst_case_regression"))
+    gain = Map.get(metrics, "baseline_vs_candidate_mean_gain", 0.0)
+    broken = Map.get(worst, "broken_cases_count", 0)
+    killed = Map.get(worst, "healthy_jobs_killed", 0)
+    rollback = Map.get(gate, "rollback_command", "")
+
+    %{
+      "headline" => plain_headline(verdict, model, harness, gain, broken, killed),
+      "next_step" => plain_next_step(verdict, rollback),
+      "for_agents" => %{
+        "recommended_action" => verdict,
+        "safe_to_adopt" => verdict == "adopt_skill_patch",
+        "rollback_command" => rollback,
+        "target_model" => model,
+        "target_harness" => harness
+      }
+    }
+  end
+
+  defp map_or_empty(%{} = map), do: map
+  defp map_or_empty(_), do: %{}
+
+  defp plain_headline("adopt_skill_patch", model, harness, gain, broken, killed) do
+    "Adopt this Skill patch on #{model} (#{harness}): #{signed_pp(gain)} average gain with #{broken} broken case(s) and #{killed} healthy job(s) killed."
+  end
+
+  defp plain_headline("graduate_to_environment_check", model, harness, _gain, broken, killed) do
+    "Use a code check instead of Skill prose on #{model} (#{harness}) (#{broken} broken case(s), #{killed} healthy job(s) killed)."
+  end
+
+  defp plain_headline("keep_current_skill", model, harness, gain, broken, _killed) do
+    "Keep your current Skill on #{model} (#{harness}): candidate moved #{signed_pp(gain)} with #{broken} broken case(s)."
+  end
+
+  defp plain_headline(_verdict, model, harness, gain, _broken, _killed) do
+    "Not enough signal yet on #{model} (#{harness}) (#{signed_pp(gain)} average shift) — add more paired cases before changing anything."
+  end
+
+  defp plain_next_step("adopt_skill_patch", rollback) when rollback != "" do
+    "Ship the updated SKILL.md for this model and harness; keep `#{rollback}` ready if behavior drifts."
+  end
+
+  defp plain_next_step("adopt_skill_patch", _rollback) do
+    "Ship the updated SKILL.md for this tested model and harness."
+  end
+
+  defp plain_next_step("graduate_to_environment_check", _rollback) do
+    "Copy the code guard snippet below into your runner or wrapper and keep SKILL.md short."
+  end
+
+  defp plain_next_step("keep_current_skill", _rollback) do
+    "Leave SKILL.md unchanged to avoid prompt bloat or regressions."
+  end
+
+  defp plain_next_step(_verdict, _rollback) do
+    "Add 4–8 paired intervene and back-off cases and re-run the Adoption Gate."
+  end
+
+  defp signed_pp(val) when is_number(val) do
+    rounded = Float.round(val * 1.0, 1)
+    prefix = if rounded > 0, do: "+", else: ""
+    "#{prefix}#{:erlang.float_to_binary(rounded, decimals: 1)} pp"
+  end
+
+  defp signed_pp(_), do: "0.0 pp"
 
   defp normalize_keys(map) when is_map(map) and not is_struct(map) do
     Map.new(map, fn {k, v} -> {to_string(k), normalize_keys(v)} end)
@@ -1236,7 +1340,14 @@ defmodule Regents.Techtree.Factory.AdoptionGate do
       build_dependabot_card(by_slug)
     ]
     |> Enum.reject(&is_nil/1)
+    |> Enum.map(&attach_card_simple_summary/1)
   end
+
+  defp attach_card_simple_summary(%{adoption_gate: %{} = gate} = card) do
+    %{card | adoption_gate: Map.put(gate, "simple_summary", plain_summary(gate))}
+  end
+
+  defp attach_card_simple_summary(card), do: card
 
   defp build_cloudflare_card(by_slug) do
     case Map.get(by_slug, "cloudflare-agents-sdk-qwen4-35b-a3b") do
