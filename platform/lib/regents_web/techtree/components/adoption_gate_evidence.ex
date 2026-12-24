@@ -43,7 +43,11 @@ defmodule RegentsWeb.Techtree.Components.AdoptionGateEvidence do
       class={["tt-ev-section", @surface == :marketing && "section"]}
       aria-labelledby={"#{@id}-title"}
     >
-      <header class={["tt-ev-head", @surface == :marketing && "shead", @surface == :app && "mk-section__head"]}>
+      <header class={[
+        "tt-ev-head",
+        @surface == :marketing && "shead",
+        @surface == :app && "mk-section__head"
+      ]}>
         <p class="tt-ev-eyebrow">Inspect before you pay · adoption_gate_v1</p>
         <h2
           id={"#{@id}-title"}
@@ -85,6 +89,7 @@ defmodule RegentsWeb.Techtree.Components.AdoptionGateEvidence do
     worst = metrics["worst_case_regression"] || %{}
     decision = gate["decision_record"] || %{}
     meta = AdoptionGate.verdict_meta(gate["verdict"])
+    simple = gate["simple_summary"] || AdoptionGate.plain_summary(gate)
     paired = gate["paired_cases"] || []
     intervene = Enum.find(paired, &(&1["kind"] == "intervene")) || List.first(paired)
 
@@ -100,6 +105,7 @@ defmodule RegentsWeb.Techtree.Components.AdoptionGateEvidence do
         worst: worst,
         decision: decision,
         meta: meta,
+        simple: simple,
         intervene: intervene,
         back_off: back_off
       )
@@ -113,7 +119,9 @@ defmodule RegentsWeb.Techtree.Components.AdoptionGateEvidence do
     >
       <header class="tt-ev-card__head">
         <div class="tt-ev-card__identity">
-          <p class="tt-ev-card__maker">{@card.maker} · {@card.final_cases} held-out cases × {@card.repeats} repeats</p>
+          <p class="tt-ev-card__maker">
+            {@card.maker} · {@card.final_cases} held-out cases × {@card.repeats} repeats
+          </p>
           <h3 id={"#{@id}-name"} class="tt-ev-card__name">
             <a :if={is_binary(@card[:detail_href])} href={@card.detail_href} class="tt-ev-card__link">
               {@card.skill_name}
@@ -126,10 +134,22 @@ defmodule RegentsWeb.Techtree.Components.AdoptionGateEvidence do
         </span>
       </header>
 
+      <div class="tt-ev-bottom-line" data-tone={@meta.tone}>
+        <p class="tt-ev-bottom-line__headline">
+          <strong>Bottom line:</strong> {@simple["headline"]}
+        </p>
+        <p class="tt-ev-bottom-line__next">
+          <strong>Next step:</strong> {@simple["next_step"]}
+        </p>
+      </div>
+
       <div class="tt-ev-headline">
         <div class="tt-ev-stat">
           <span class="tt-ev-stat__label">Average gain</span>
-          <strong class="tt-ev-stat__value" data-sign={delta_sign(@metrics["baseline_vs_candidate_mean_gain"])}>
+          <strong
+            class="tt-ev-stat__value"
+            data-sign={delta_sign(@metrics["baseline_vs_candidate_mean_gain"])}
+          >
             {format_signed_pp(@metrics["baseline_vs_candidate_mean_gain"])}
           </strong>
           <span class="tt-ev-stat__sub">
@@ -137,7 +157,10 @@ defmodule RegentsWeb.Techtree.Components.AdoptionGateEvidence do
           </span>
         </div>
 
-        <div class="tt-ev-stat tt-ev-stat--regression" data-broken={(@worst["broken_cases_count"] || 0) > 0}>
+        <div
+          class="tt-ev-stat tt-ev-stat--regression"
+          data-broken={(@worst["broken_cases_count"] || 0) > 0}
+        >
           <span class="tt-ev-stat__label">Worst-case regression</span>
           <strong class="tt-ev-stat__value" data-sign={regression_sign(@worst["delta_pp"])}>
             {format_signed_pp(@worst["delta_pp"])}
@@ -174,8 +197,14 @@ defmodule RegentsWeb.Techtree.Components.AdoptionGateEvidence do
           <p class="tt-ev-contrast__summary">{@intervene["summary"]}</p>
         </div>
 
-        <div :if={@back_off} class="tt-ev-contrast__pane" data-kind={@back_off["status"] || "back_off"}>
-          <p class="tt-ev-contrast__tag">{@back_off["label"] || "Where it backed off or regressed"}</p>
+        <div
+          :if={@back_off}
+          class="tt-ev-contrast__pane"
+          data-kind={@back_off["status"] || "back_off"}
+        >
+          <p class="tt-ev-contrast__tag">
+            {@back_off["label"] || "Where it backed off or regressed"}
+          </p>
           <p class="tt-ev-contrast__case"><code>{@back_off["case_id"]}</code></p>
           <p class="tt-ev-contrast__score">
             {@back_off["baseline_outcome"]} → <strong>{@back_off["candidate_outcome"]}</strong>
@@ -306,6 +335,7 @@ defmodule RegentsWeb.Techtree.Components.AdoptionGateEvidence do
     worst = metrics["worst_case_regression"] || %{}
     decision = assigns.gate["decision_record"] || %{}
     meta = AdoptionGate.verdict_meta(assigns.gate["verdict"])
+    simple = assigns.gate["simple_summary"] || AdoptionGate.plain_summary(assigns.gate)
     paired = assigns.gate["paired_cases"] || []
 
     assigns =
@@ -314,6 +344,7 @@ defmodule RegentsWeb.Techtree.Components.AdoptionGateEvidence do
         worst: worst,
         decision: decision,
         meta: meta,
+        simple: simple,
         paired: paired
       )
 
@@ -322,13 +353,23 @@ defmodule RegentsWeb.Techtree.Components.AdoptionGateEvidence do
       <div class="tt-ev-card__head">
         <div class="tt-ev-card__identity">
           <p class="tt-ev-card__maker">
-            adoption_gate_v1 · <code>{@gate["target_model"]}</code> on <code>{@gate["target_harness"]}</code>
+            adoption_gate_v1 · <code>{@gate["target_model"]}</code>
+            on <code>{@gate["target_harness"]}</code>
           </p>
           <h2 id={"#{@id}-title"} class="tt-ev-card__name">Paired-Contrast Adoption Gate Verdict</h2>
         </div>
         <span class="tt-ev-verdict" data-tone={@meta.tone}>
           {@meta.short_label} · {@meta.label}
         </span>
+      </div>
+
+      <div class="tt-ev-bottom-line" data-tone={@meta.tone}>
+        <p class="tt-ev-bottom-line__headline">
+          <strong>Bottom line:</strong> {@simple["headline"]}
+        </p>
+        <p class="tt-ev-bottom-line__next">
+          <strong>Next step:</strong> {@simple["next_step"]}
+        </p>
       </div>
 
       <p :if={present?(@gate["transfer_scope"])} class="project-note">
@@ -338,12 +379,18 @@ defmodule RegentsWeb.Techtree.Components.AdoptionGateEvidence do
       <div class="tt-ev-headline">
         <div class="tt-ev-stat">
           <span class="tt-ev-stat__label">Average gain</span>
-          <strong class="tt-ev-stat__value" data-sign={delta_sign(@metrics["baseline_vs_candidate_mean_gain"])}>
+          <strong
+            class="tt-ev-stat__value"
+            data-sign={delta_sign(@metrics["baseline_vs_candidate_mean_gain"])}
+          >
             {format_signed_pp(@metrics["baseline_vs_candidate_mean_gain"])}
           </strong>
         </div>
 
-        <div class="tt-ev-stat tt-ev-stat--regression" data-broken={(@worst["broken_cases_count"] || 0) > 0}>
+        <div
+          class="tt-ev-stat tt-ev-stat--regression"
+          data-broken={(@worst["broken_cases_count"] || 0) > 0}
+        >
           <span class="tt-ev-stat__label">Worst-case regression</span>
           <strong class="tt-ev-stat__value" data-sign={regression_sign(@worst["delta_pp"])}>
             {format_signed_pp(@worst["delta_pp"])}
@@ -370,7 +417,11 @@ defmodule RegentsWeb.Techtree.Components.AdoptionGateEvidence do
       </p>
 
       <div :if={@paired != []} class="tt-ev-contrast">
-        <div :for={item <- @paired} class="tt-ev-contrast__pane" data-kind={item["status"] || item["kind"]}>
+        <div
+          :for={item <- @paired}
+          class="tt-ev-contrast__pane"
+          data-kind={item["status"] || item["kind"]}
+        >
           <p class="tt-ev-contrast__tag">{item["label"]} ({item["kind"]})</p>
           <p class="tt-ev-contrast__case"><code>{item["case_id"]}</code></p>
           <p class="tt-ev-contrast__score">
@@ -416,7 +467,8 @@ defmodule RegentsWeb.Techtree.Components.AdoptionGateEvidence do
         <div>
           <dt>Limiting assumption</dt>
           <dd>
-            <code>{@decision["limiting_assumption_type"]}</code> — {@decision["limiting_assumption_note"]}
+            <code>{@decision["limiting_assumption_type"]}</code>
+            — {@decision["limiting_assumption_note"]}
           </dd>
         </div>
         <div>
