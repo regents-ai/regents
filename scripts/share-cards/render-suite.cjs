@@ -154,7 +154,7 @@ const PALETTES = {
   }
 };
 
-const CLOAK_HEADLINE = ["Local AI.", "Cloud power.", "Private money."];
+const CLOAK_HEADLINE = ["Your computer", "can be your AI."];
 
 const CARDS = [
   {
@@ -183,8 +183,7 @@ const CARDS = [
     brand: "Cloak",
     route: "regents.sh/cloak",
     headline: CLOAK_HEADLINE,
-    pills: ["Mac", "Windows", "Linux", "Mobile"],
-    sqPills: ["Desktop", "Mobile"],
+    pills: ["Mac", "Windows", "Linux"],
     palette: PALETTES.cloak
   },
   {
@@ -450,6 +449,11 @@ function escapeHtml(s) {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
+function headlineHtml(lines) {
+  const text = lines.map(escapeHtml).join("<br>");
+  return lines === CLOAK_HEADLINE ? text.replace("your AI.", "<em>your AI.</em>") : text;
+}
+
 function crownSvg(fill) {
   return `<svg viewBox="76.8 150.4 358.4 211.2" fill="${fill}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <rect x="76.8" y="150.4" width="64" height="64"/>
@@ -531,8 +535,8 @@ footer span:last-child { font-weight: 600; }
 }
 </style>
 <header><b>${crownSvg("currentColor")} Cloak</b><span>v0.12.0</span></header>
-<main><h1>${card.headline.map(escapeHtml).join("<br>")}</h1><div class="crown">${tiles}</div></main>
-<footer><span>${card.route}</span><span>81 projects</span></footer></html>`;
+<main><h1>${headlineHtml(card.headline)}</h1><div class="crown">${tiles}</div></main>
+<footer><span>${card.route}</span><span>82 integrations</span></footer></html>`;
 }
 
 function buildWideHtml(card, width, height) {
@@ -694,7 +698,7 @@ body {
       <span class="domain">${escapeHtml(card.route)}</span>
     </div>
 
-    <div class="headline">${card.headline.map(escapeHtml).join("<br>")}</div>
+    <div class="headline">${headlineHtml(card.headline)}</div>
 
     <div class="products">${pillHtml}</div>
   </div>
@@ -847,7 +851,7 @@ body {
       <span class="brand-text">${escapeHtml(card.brand)}</span>
     </div>
 
-    <div class="headline">${lines.map(escapeHtml).join("<br>")}</div>
+    <div class="headline">${headlineHtml(lines)}</div>
 
     <div class="bottom">
       <div class="products">${pillHtml}</div>

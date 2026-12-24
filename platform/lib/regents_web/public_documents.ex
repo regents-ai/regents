@@ -133,9 +133,9 @@ defmodule RegentsWeb.PublicDocuments do
        "Read x402 prices, CVE advisories and WebMCP site tools before your agent calls anything. Find verified fixes, public threads and paid agent offers."},
     "/cloak" =>
       {"Cloak",
-       "Run AI locally on Mac, Windows, and Linux. Compare cloud providers, review Taskmarket jobs and check wallet support for privacy coins."},
+       "Run AI locally on Mac, Windows, and Linux. Choose what you share with the cloud. Connect your agents directly with others."},
     "/cloak/releases" =>
-      {"Cloak releases · v0.12.0",
+      {"v0.12 - The 100% Rust Rewrite Release",
        "Explore 82 projects in the Cloak market map. See how one laptop can use local AI, hire cloud helpers and earn money between jobs."},
     "/cloak/download" =>
       {"Cloak · Download",
@@ -972,7 +972,11 @@ defmodule RegentsWeb.PublicDocuments do
   end
 
   defp social_title("/", _full_title), do: "Regents Labs — Personal agents upgrade here."
-  defp social_title("/cloak", _full_title), do: "Cloak — Local AI. Cloud power. Private money."
+  defp social_title("/cloak", _full_title), do: "Cloak — Your computer can be your AI."
+
+  defp social_title("/cloak/releases", _full_title),
+    do: "Cloak v0.12.0 — Your computer can be your AI."
+
   defp social_title("/techtree", _full_title), do: "Techtree — Provable uplift for your agents."
 
   defp social_title("/patchbay", _full_title),
@@ -1234,7 +1238,7 @@ defmodule RegentsWeb.PublicDocuments do
 
   defp share_image_alt("/cloak/releases"),
     do:
-      "Cloak v0.12.0. Local AI. Cloud power. Private money. Thirteen project logos form the Cloak crown."
+      "Cloak v0.12.0 — Your computer can be your AI. Thirteen of the 82 integrations form the Cloak crown."
 
   defp share_image_alt("/cloak/download" <> _),
     do:
@@ -1243,8 +1247,7 @@ defmodule RegentsWeb.PublicDocuments do
   defp share_image_alt("/cloak/install"), do: share_image_alt("/cloak/download")
 
   defp share_image_alt("/cloak" <> _),
-    do:
-      "Run AI locally on Mac, Windows, and Linux. Compare cloud providers, review Taskmarket jobs and check wallet support for privacy coins."
+    do: "Cloak — Your computer can be your AI. Available for Mac, Windows, and Linux."
 
   defp share_image_alt("/docs/cloak" <> _), do: share_image_alt("/cloak")
   defp share_image_alt("/changelog/cloak"), do: share_image_alt("/cloak")

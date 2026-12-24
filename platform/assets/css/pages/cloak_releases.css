@@ -1,4 +1,3 @@
-/* Keep the three columns at poster proportions until the names need to wrap. */
 .cloak-releases {
   container-type: inline-size;
   width: min(100%, 1480px);
@@ -9,11 +8,96 @@
   );
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  :root:has(.release-hero) { scroll-behavior: smooth; }
+}
+
+/* The map begins two thirds down the screen, including the site bar. */
+.cloak-marketing-main > .cloak.cloak-releases { padding-block-start: 0; }
+
+.release-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(100svh * 2 / 3 - var(--bar-h));
+  padding-block: 2svh 4svh;
+  text-align: center;
+  color: var(--release-blue);
+  font-family: var(--font-family-sans);
+}
+
+.release-hero > svg { width: clamp(64px, min(8cqw, 11svh), 116px); color: var(--iris); }
+.release-hero__wordmark {
+  color: light-dark(var(--iris), var(--palette-white));
+  margin-top: .12em;
+  font-size: clamp(2.125rem, min(4cqw, 5.5svh), 3.625rem);
+  font-weight: 680;
+  line-height: 1;
+  letter-spacing: -.065em;
+}
+
+.release-hero h1 {
+  max-width: 20ch;
+  margin-block: min(3svh, 36px);
+  color: var(--color-fg);
+  font: 400 clamp(2.25rem, min(6.4cqw, 8.6svh), 5.5rem)/1.04 var(--font-family-title);
+  letter-spacing: -.035em;
+  text-wrap: balance;
+}
+
+.release-hero .cloak-hero__actions {
+  margin-top: 0;
+  justify-content: center;
+  align-items: center;
+  gap: 8px 28px;
+}
+
+.release-map__read {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: inherit;
+  font-size: 1.0625rem;
+  font-weight: 530;
+  text-decoration: none;
+}
+
+@container (max-width: 460px) {
+  .release-hero h1 { font-size: clamp(2rem, 10cqw, 2.25rem); }
+  .release-hero .cloak-hero__actions { flex-direction: column; }
+}
+
+/* Keep both actions above the cookie notice on small phones. */
+@media (max-height: 640px) {
+  .release-hero { padding-block: var(--space-1) 3rem; }
+  .release-hero > svg { width: 60px; }
+  .release-hero__wordmark { font-size: 2rem; }
+  .release-hero h1 { margin-block: var(--space-1); }
+}
+
+/* Keep the mark and name together in one line on short, wide screens. */
+@media (max-height: 480px) and (min-width: 520px) {
+  .release-hero {
+    flex-flow: row wrap;
+    align-content: center;
+    column-gap: var(--space-1);
+    padding-block: 2svh;
+  }
+  .release-hero__wordmark { margin-top: 0; }
+  .release-hero h1 {
+    flex-basis: 100%;
+    max-width: none;
+    font-size: clamp(1.45rem, 4.6cqw, 2.1rem);
+  }
+}
+
+/* Keep the three columns at poster proportions until the names need to wrap. */
 .release-map {
   display: grid;
   grid-template-columns: 30fr 28fr 31fr;
   gap: 2.6cqw;
-  margin: 1.3cqw auto 0;
+  margin: 0 auto;
   font-family: var(--font-family-sans);
   color: var(--color-fg);
   position: relative;
@@ -27,14 +111,17 @@
   min-width: 0;
 }
 
-.release-map__column:nth-child(3) {
+.release-map__column:nth-last-child(2) { grid-template-rows: 4fr 2fr 3fr; }
+.release-map__column:last-child { grid-template-rows: 2fr 1fr; }
+
+/* Only the homepage reserves a space for the crown in the middle column. */
+.cloak-home .release-map__column:nth-child(3) {
   grid-template-rows: 18fr 17fr 11fr 15fr;
   gap: 1cqw;
 }
 
-.release-map__column:nth-child(3) section:nth-child(2) { grid-row: 3; }
-.release-map__column:nth-child(3) section:last-child { grid-row: 4; }
-.release-map__column:last-child { grid-template-rows: 2fr 1fr; }
+.cloak-home .release-map__column:nth-child(3) section:nth-child(2) { grid-row: 3; }
+.cloak-home .release-map__column:nth-child(3) section:last-child { grid-row: 4; }
 
 .release-map__center {
   position: absolute;
@@ -56,17 +143,6 @@
   letter-spacing: -.065em;
   font-weight: 680;
 }
-
-.release-map__read {
-  font-size: max(.84rem, 1.12cqw);
-  font-weight: 530;
-  line-height: 1.45;
-  color: inherit;
-  text-decoration: none;
-}
-
-.release-map .cloak-hero__actions { margin-top: .9cqw; }
-.release-map .cloak-button { min-height: 52px; padding-inline: 26px; font-size: 1rem; }
 
 .release-map__column section {
   display: flex;
@@ -112,7 +188,7 @@
   color: inherit;
 }
 
-.release-map :is(.release-map__project, .release-map__read):is(:hover, :focus-visible) {
+:is(.release-map__project, .release-map__read):is(:hover, :focus-visible) {
   text-decoration: underline;
   text-underline-offset: .17em;
 }
@@ -175,13 +251,9 @@
   .release-map { display: block; max-width: 750px; }
   .release-map__column,
   .release-map__row { display: contents; }
-  .release-map__center { position: static; transform: none; margin: 24px auto 36px; }
-  .release-map__center > svg { width: 86px; }
-  .release-map__wordmark { font-size: 46px; margin: 5px 0 8px; }
-  .release-map__read { font-size: 1rem; }
-  .release-map .cloak-hero__actions { margin-top: 16px; }
   .release-map h2 { font-size: clamp(1rem, 4cqw, 1.25rem); margin-bottom: 6px; }
   .release-map__column section { margin-top: 26px; }
+  .release-map__column:first-child section:first-child { margin-top: 0; }
   .release-map__group {
     grid-template-columns: repeat(auto-fit, minmax(min(45%, 205px), 1fr));
     gap: 6px 3%;
@@ -205,7 +277,9 @@
   overflow-wrap: anywhere;
 }
 
-#cloak-release :is(h1, h2) {
+#cloak-release h2 {
+  font-size: clamp(2rem, 3.3cqw, 2.75rem);
+  margin: 1.6em 0 .55em;
   font-family: var(--font-family-title);
   font-weight: 400;
   line-height: 1.09;
@@ -213,8 +287,7 @@
   text-wrap: balance;
 }
 
-#cloak-release h1 { font-size: clamp(2.45rem, 5.3cqw, 4.3rem); margin: 0 0 .35em; }
-#cloak-release h2 { font-size: clamp(2rem, 3.3cqw, 2.75rem); margin: 1.6em 0 .55em; }
+#cloak-release h2:first-child { font-size: clamp(2.45rem, 5.3cqw, 4.3rem); margin: 0 0 .35em; }
 #cloak-release h3 {
   font: 620 1.19em/1.3 var(--font-family-sans);
   letter-spacing: -.025em;
@@ -252,4 +325,4 @@
   border-radius: var(--radius-lg);
 }
 #cloak-release video + p { margin-top: .65em; font-size: .87em; }
-#cloak-release :is(h1, video) + p { color: var(--color-fg-muted); }
+#cloak-release :is(h2:first-child, video) + p { color: var(--color-fg-muted); }

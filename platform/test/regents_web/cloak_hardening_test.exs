@@ -476,9 +476,10 @@ defmodule RegentsWeb.CloakHardeningTest do
       assert String.contains?(wallets_md, "5042")
 
       cloak_desc = Keyword.fetch!(meta, :page_description)
-      assert String.contains?(cloak_desc, "Mac, Windows, and Linux")
-      assert String.contains?(cloak_desc, "privacy coins")
-      assert String.contains?(cloak_desc, "Taskmarket")
+
+      assert cloak_desc ==
+               "Run AI locally on Mac, Windows, and Linux. Choose what you share with the cloud. Connect your agents directly with others."
+
       assert String.length(cloak_desc) <= 165
 
       assert Keyword.fetch!(meta, :page_title) == "Cloak"

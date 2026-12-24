@@ -1,4 +1,4 @@
-# Your laptop can buy AI in the morning and sell it at lunch
+## Your laptop can buy AI in the morning and sell it at lunch
 
 *A day with GPT-6.3 Astra in Persistent mode and Cloak v0.12.0.*
 

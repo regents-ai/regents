@@ -276,13 +276,15 @@ defmodule RegentsWeb.Cloak.Releases do
     ]
   ]
 
+  defp release_title, do: PublicDocuments.page("/cloak/releases")[:page_title]
+
   # Keep the grouped links usable even in Markdown readers that hide images.
   def markdown do
     links = RegentsWeb.Cloak.integration_links()
     groups = for column <- @columns, group <- column, do: markdown_group(group, links)
 
     PublicDocuments.fill_origin("""
-    #{@heading}
+    # #{release_title()}
 
     [![Cloak v0.12.0 market map]({{origin}}/images/cloak/releases/v0-12-0-map.png)]({{origin}}/cloak/releases)
 
@@ -293,6 +295,8 @@ defmodule RegentsWeb.Cloak.Releases do
     #{Enum.join(groups, "\n\n")}
 
     ---
+
+    #{@heading}
 
     #{@body}\
     """)
@@ -342,6 +346,7 @@ defmodule RegentsWeb.Cloak.Releases do
   def page(assigns) do
     assigns =
       assign(assigns,
+        title: release_title(),
         heading: @heading,
         intro: @intro,
         story: @story
@@ -349,19 +354,21 @@ defmodule RegentsWeb.Cloak.Releases do
 
     ~H"""
     <div class="cloak cloak-releases">
-      <section class="release-map" aria-label="Cloak market map">
-        <div class="release-map__center">
-          <svg viewBox="0 0 178 106" fill="currentColor" aria-hidden="true">
-            <use href="#mark-crown" />
-          </svg>
-          <span class="release-map__wordmark">Cloak</span>
+      <header class="release-hero">
+        <svg viewBox="0 0 178 106" fill="currentColor" aria-hidden="true">
+          <use href="#mark-crown" />
+        </svg>
+        <span class="release-hero__wordmark">Cloak</span>
+        <h1>{@title}</h1>
+        <CloakLive.download_actions
+          download_cta={@download_cta}
+          checksums={@checksums}
+          platform_releases={@platform_releases}
+        >
           <a class="release-map__read" href="#cloak-release">Read about v0.12.0 ↓</a>
-          <CloakLive.download_actions
-            download_cta={@download_cta}
-            checksums={@checksums}
-            platform_releases={@platform_releases}
-          />
-        </div>
+        </CloakLive.download_actions>
+      </header>
+      <section class="release-map" aria-label="Cloak market map">
         <.project_columns />
       </section>
       <article id="cloak-release" tabindex="-1">

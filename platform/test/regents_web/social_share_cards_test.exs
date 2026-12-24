@@ -15,6 +15,7 @@ defmodule RegentsWeb.SocialShareCardsTest do
       cases = [
         {"/", "/images/share/home", ".jpg", {1200, 630}},
         {"/cloak", "/images/share/cloak", ".jpg", {1200, 630}},
+        {"/cloak/releases", "/images/share/cloak-releases", ".jpg", {1200, 630}},
         {"/cloak/guides/local-ai-and-library", "/images/share/cloak", ".jpg", {1200, 630}},
         {"/cloak/download", "/images/share/cloak-download", ".jpg", {1200, 630}},
         {"/cloak/download/mac", "/images/share/cloak-download", ".jpg", {1200, 630}},
@@ -100,13 +101,13 @@ defmodule RegentsWeb.SocialShareCardsTest do
       assert String.ends_with?(meta.share_image.url, ".jpg")
 
       assert PublicDocuments.metadata("/cloak", "Cloak", "Desc").social_title ==
-               "Cloak — Local AI. Cloud power. Private money."
+               "Cloak — Your computer can be your AI."
 
       cloak_page = PublicDocuments.page("/cloak")
       cloak_desc = Keyword.fetch!(cloak_page, :page_description)
       assert cloak_desc =~ "Mac, Windows, and Linux"
-      assert cloak_desc =~ "privacy coins"
-      assert cloak_desc =~ "Taskmarket"
+      assert cloak_desc =~ "Choose what you share with the cloud."
+      assert cloak_desc =~ "Connect your agents directly with others."
       assert String.length(cloak_desc) <= 165
 
       cloak_dl_desc = Keyword.fetch!(PublicDocuments.page("/cloak/download"), :page_description)
@@ -151,7 +152,7 @@ defmodule RegentsWeb.SocialShareCardsTest do
                "SIWA — Sign in with your agent."
 
       for slug <-
-            ~w(home regents cloak cloak-download techtree keyfleet patchbay autolaunch siwa ios) do
+            ~w(home regents cloak cloak-releases cloak-download techtree keyfleet patchbay autolaunch siwa ios) do
         jpg = File.read!(Path.join(@static_dir, "images/share/#{slug}.jpg"))
         {:ok, img} = Image.new_from_buffer(jpg)
         assert Image.width(img) == 1200
