@@ -368,7 +368,18 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
     price_usdc = tier |> AdoptionGate.price_cents_for_tier() |> SkillsX402Promo.price_usdc()
     target_model = resolve_skill_check_model(params)
+    target_effort = resolve_skill_check_effort(params, target_model)
+    model_tier = SkillsX402Promo.tier_for_model(target_model, target_effort)
     target_harness = resolve_skill_check_harness(params)
+
+    resolved_profiles =
+      SkillsX402Promo.resolve_target_profiles(%{
+        "target_model" => target_model,
+        "target_effort" => target_effort,
+        "target_harness" => target_harness,
+        "target_tiers" => Map.get(params, "target_tiers"),
+        "target_profiles" => Map.get(params, "target_profiles")
+      })
 
     conn
     |> ExactResponse.put_api_headers()
@@ -382,7 +393,11 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       headline: skill_check_headline(preview, depth_label_for_tier(tier), price_usdc),
       next_step: skill_check_next_step(preview, price_usdc),
       target_model: target_model,
+      target_effort: target_effort,
+      model_tier: model_tier,
       target_harness: target_harness,
+      resolved_profiles: resolved_profiles,
+      available_tiers: SkillsX402Promo.model_tiers(),
       depth: depth_label_for_tier(tier),
       price_usdc: price_usdc,
       diff: %{
@@ -402,6 +417,11 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       for_agents: %{
         ready_to_run: preview.ready?,
         blocked: preview.blocked?,
+        target_model: target_model,
+        target_effort: target_effort,
+        model_tier: model_tier,
+        target_harness: target_harness,
+        profile_count: length(resolved_profiles),
         recommended_next_call:
           if(preview.ready?, do: "techtree_check_skill(dry_run=false)", else: "fix_inputs_first"),
         cli_command: "regents techtree skills check --stdin"
@@ -412,6 +432,13 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
   defp resolve_skill_check_model(params) do
     non_empty_trimmed(Map.get(params, "target_model") || Map.get(params, "preferred_model")) ||
       SkillsX402Promo.default_model_id()
+  end
+
+  defp resolve_skill_check_effort(params, model) do
+    case SkillsX402Promo.validate_target_effort(Map.get(params, "target_effort"), model) do
+      {:ok, eff} when is_binary(eff) -> eff
+      _ -> SkillsX402Promo.default_effort_for(model)
+    end
   end
 
   defp resolve_skill_check_harness(params) do

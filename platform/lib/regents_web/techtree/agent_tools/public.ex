@@ -294,12 +294,15 @@ defmodule RegentsWeb.Techtree.AgentTools.Public do
     end
 
     action :check_skill, :map do
-      description "Check a proposed SKILL.md edit against your current SKILL.md in one call. Defaults to a $0 instant diff, secret scan, and paired-case preflight (dry_run: true); pass dry_run: false to run a live paired check ($1 quick / $3 standard / $5 deep) over Base x402, Tempo MPP, or Stripe."
+      description "Check a proposed SKILL.md edit against your current SKILL.md in one call for a specific (model, effort, tier, harness) profile or subset of the 3 tiers (frontier, mid_level, small_model). Defaults to a $0 instant diff, secret scan, and paired-case preflight (dry_run: true); pass dry_run: false to run a live paired check ($1 quick / $3 standard / $5 deep) over Base x402, Tempo MPP, or Stripe."
 
       argument :current_skill_md, :string, allow_nil?: false
       argument :proposed_skill_md, :string, allow_nil?: false
       argument :cases, {:array, :map}, allow_nil?: true
       argument :target_model, :string, allow_nil?: true, constraints: [max_length: 120]
+      argument :target_effort, :string, allow_nil?: true, constraints: [max_length: 32]
+      argument :target_tiers, {:array, :string}, allow_nil?: true
+      argument :target_profiles, {:array, :map}, allow_nil?: true
       argument :target_harness, :string, allow_nil?: true, constraints: [max_length: 64]
       argument :depth, :string, allow_nil?: true, constraints: [max_length: 16]
       argument :dry_run, :boolean, allow_nil?: true
