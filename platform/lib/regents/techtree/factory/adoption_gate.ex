@@ -352,6 +352,17 @@ defmodule Regents.Techtree.Factory.AdoptionGate do
           ]
         },
         "target_model" => %{"type" => "string", "minLength" => 1},
+        "target_effort" => %{
+          "type" => "string",
+          "enum" => SkillsX402Promo.allowed_efforts(),
+          "description" =>
+            "Exact reasoning effort or operating mode tested (e.g. low, medium, high, xhigh, persistent, default)."
+        },
+        "model_tier" => %{
+          "type" => "string",
+          "enum" => SkillsX402Promo.tier_ids(),
+          "description" => "Capability tier tested: frontier, mid_level, or small_model."
+        },
         "target_harness" => %{"type" => "string", "enum" => @supported_harnesses},
         "transfer_scope" => %{"type" => "string", "minLength" => 1},
         "environment_check_snippet" => %{
@@ -471,6 +482,8 @@ defmodule Regents.Techtree.Factory.AdoptionGate do
                 "safe_to_adopt",
                 "rollback_command",
                 "target_model",
+                "target_effort",
+                "model_tier",
                 "target_harness"
               ],
               "properties" => %{
@@ -478,6 +491,8 @@ defmodule Regents.Techtree.Factory.AdoptionGate do
                 "safe_to_adopt" => %{"type" => "boolean"},
                 "rollback_command" => %{"type" => "string"},
                 "target_model" => %{"type" => "string"},
+                "target_effort" => %{"type" => "string"},
+                "model_tier" => %{"type" => "string"},
                 "target_harness" => %{"type" => "string"}
               }
             }
@@ -591,11 +606,13 @@ defmodule Regents.Techtree.Factory.AdoptionGate do
          {:ok, paired_cases} <- verify_paired_cases(raw["paired_cases"]),
          {:ok, decision_record} <- verify_decision_record(raw["decision_record"]) do
       meta = verdict_meta(verdict)
+      target_effort = resolve_verified_effort(raw["target_effort"], target_model)
+      model_tier = resolve_verified_tier(raw["model_tier"], target_model, target_effort)
 
       transfer_scope =
         non_empty_string_or(
           raw["transfer_scope"],
-          "Measured only on #{target_model} in #{target_harness}; do not assume transfer to other models or harnesses."
+          "Measured only on #{target_model} (#{target_effort} effort · #{model_tier}) in #{target_harness}; do not assume transfer to other models, effort levels, or harnesses."
         )
 
       payload = %{
@@ -603,6 +620,8 @@ defmodule Regents.Techtree.Factory.AdoptionGate do
         "verdict" => verdict,
         "verdict_label" => meta.label,
         "target_model" => target_model,
+        "target_effort" => target_effort,
+        "model_tier" => model_tier,
         "target_harness" => target_harness,
         "transfer_scope" => transfer_scope,
         "environment_check_snippet" => snippet,
@@ -618,6 +637,27 @@ defmodule Regents.Techtree.Factory.AdoptionGate do
 
   def verify(_), do: {:error, "adoption_gate_v1 payload must be a JSON object."}
 
+  defp resolve_verified_effort(raw, model) when is_binary(raw) do
+    clean = raw |> String.trim() |> String.downcase()
+
+    if clean in SkillsX402Promo.allowed_efforts(),
+      do: clean,
+      else: SkillsX402Promo.default_effort_for(model)
+  end
+
+  defp resolve_verified_effort(_, model),
+    do: SkillsX402Promo.default_effort_for(model)
+
+  defp resolve_verified_tier(raw, model, effort) when is_binary(raw) do
+    clean = raw |> String.trim() |> String.downcase()
+
+    if clean in SkillsX402Promo.tier_ids(),
+      do: clean,
+      else: SkillsX402Promo.tier_for_model(model, effort)
+  end
+
+  defp resolve_verified_tier(_, model, effort), do: SkillsX402Promo.tier_for_model(model, effort)
+
   @doc """
   Builds a concise plain-English summary for human website/Cloak readers plus a
   compact machine-actionable `for_agents` block for automated callers.
@@ -626,6 +666,8 @@ defmodule Regents.Techtree.Factory.AdoptionGate do
   def plain_summary(%{} = gate) do
     verdict = Map.get(gate, "verdict") || "inconclusive"
     model = Map.get(gate, "target_model") || "tested model"
+    effort = resolve_verified_effort(Map.get(gate, "target_effort"), model)
+    tier = resolve_verified_tier(Map.get(gate, "model_tier"), model, effort)
     harness = Map.get(gate, "target_harness") || @default_harness
     metrics = map_or_empty(Map.get(gate, "headline_metrics"))
     worst = map_or_empty(Map.get(metrics, "worst_case_regression"))
@@ -633,15 +675,18 @@ defmodule Regents.Techtree.Factory.AdoptionGate do
     broken = Map.get(worst, "broken_cases_count", 0)
     killed = Map.get(worst, "healthy_jobs_killed", 0)
     rollback = Map.get(gate, "rollback_command", "")
+    profile_label = "#{model} (#{effort} effort · #{tier} · #{harness})"
 
     %{
-      "headline" => plain_headline(verdict, model, harness, gain, broken, killed),
+      "headline" => plain_headline(verdict, profile_label, gain, broken, killed),
       "next_step" => plain_next_step(verdict, rollback),
       "for_agents" => %{
         "recommended_action" => verdict,
         "safe_to_adopt" => verdict == "adopt_skill_patch",
         "rollback_command" => rollback,
         "target_model" => model,
+        "target_effort" => effort,
+        "model_tier" => tier,
         "target_harness" => harness
       }
     }
@@ -650,20 +695,20 @@ defmodule Regents.Techtree.Factory.AdoptionGate do
   defp map_or_empty(%{} = map), do: map
   defp map_or_empty(_), do: %{}
 
-  defp plain_headline("adopt_skill_patch", model, harness, gain, broken, killed) do
-    "Adopt this Skill patch on #{model} (#{harness}): #{signed_pp(gain)} average gain with #{broken} broken case(s) and #{killed} healthy job(s) killed."
+  defp plain_headline("adopt_skill_patch", profile, gain, broken, killed) do
+    "Adopt this Skill patch on #{profile}: #{signed_pp(gain)} average gain with #{broken} broken case(s) and #{killed} healthy job(s) killed."
   end
 
-  defp plain_headline("graduate_to_environment_check", model, harness, _gain, broken, killed) do
-    "Use a code check instead of Skill prose on #{model} (#{harness}) (#{broken} broken case(s), #{killed} healthy job(s) killed)."
+  defp plain_headline("graduate_to_environment_check", profile, _gain, broken, killed) do
+    "Use a code check instead of Skill prose on #{profile} (#{broken} broken case(s), #{killed} healthy job(s) killed)."
   end
 
-  defp plain_headline("keep_current_skill", model, harness, gain, broken, _killed) do
-    "Keep your current Skill on #{model} (#{harness}): candidate moved #{signed_pp(gain)} with #{broken} broken case(s)."
+  defp plain_headline("keep_current_skill", profile, gain, broken, _killed) do
+    "Keep your current Skill on #{profile}: candidate moved #{signed_pp(gain)} with #{broken} broken case(s)."
   end
 
-  defp plain_headline(_verdict, model, harness, gain, _broken, _killed) do
-    "Not enough signal yet on #{model} (#{harness}) (#{signed_pp(gain)} average shift) — add more paired cases before changing anything."
+  defp plain_headline(_verdict, profile, gain, _broken, _killed) do
+    "Not enough signal yet on #{profile} (#{signed_pp(gain)} average shift) — add more paired cases before changing anything."
   end
 
   defp plain_next_step("adopt_skill_patch", rollback) when rollback != "" do
@@ -1344,10 +1389,43 @@ defmodule Regents.Techtree.Factory.AdoptionGate do
   end
 
   defp attach_card_simple_summary(%{adoption_gate: %{} = gate} = card) do
-    %{card | adoption_gate: Map.put(gate, "simple_summary", plain_summary(gate))}
+    model = gate["target_model"]
+    effort = resolve_verified_effort(gate["target_effort"], model)
+    tier = resolve_verified_tier(gate["model_tier"], model, effort)
+
+    enriched =
+      gate
+      |> Map.put("target_effort", effort)
+      |> Map.put("model_tier", tier)
+
+    matrix = Enum.map(card[:matrix] || [], &enrich_matrix_cell/1)
+
+    card
+    |> Map.put(:adoption_gate, Map.put(enriched, "simple_summary", plain_summary(enriched)))
+    |> Map.put(:matrix, matrix)
   end
 
   defp attach_card_simple_summary(card), do: card
+
+  defp enrich_matrix_cell(cell) when is_map(cell) do
+    model = cell[:model] || ""
+    effort = cell[:effort] || infer_cell_effort(model)
+    tier = cell[:tier] || SkillsX402Promo.tier_for_model(model, effort)
+    cell |> Map.put_new(:effort, effort) |> Map.put_new(:tier, tier)
+  end
+
+  defp infer_cell_effort(model) when is_binary(model) do
+    lower = String.downcase(model)
+
+    cond do
+      String.contains?(lower, ["6.3"]) -> "xhigh"
+      String.contains?(lower, ["neon", "opus", "astra", "fable"]) -> "high"
+      String.contains?(lower, ["qwen4"]) -> "medium"
+      true -> "default"
+    end
+  end
+
+  defp infer_cell_effort(_), do: "default"
 
   defp build_cloudflare_card(by_slug) do
     case Map.get(by_slug, "cloudflare-agents-sdk-qwen4-35b-a3b") do

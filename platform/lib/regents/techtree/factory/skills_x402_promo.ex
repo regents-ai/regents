@@ -31,10 +31,24 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
   #   (exact target-profile parity across working search, selection, and final test).
   @supported_models [
     %{
+      id: "gpt-6.3-astra",
+      label: "Astra 6.3 (frontier · supports low / medium / high / xhigh / persistent)",
+      model_tier: "frontier",
+      default_effort: "xhigh",
+      supported_efforts: ~w(low medium high xhigh persistent),
+      api_provider: "openai",
+      api_model: "gpt-6.3-astra",
+      eval_hf_model: "Qwen/Qwen4-35B-A3B",
+      recommended_gpu: "A100",
+      kind: "frontier_target"
+    },
+    %{
       id: "gemini-4-neon",
       label: "Gemini 4 Neon (high effort · default & recommended)",
       recommended: true,
+      model_tier: "frontier",
       default_effort: "high",
+      supported_efforts: ~w(low medium high xhigh),
       api_provider: "gemini",
       api_model: "gemini-4-neon",
       eval_hf_model: "Qwen/Qwen4-35B-A3B",
@@ -44,7 +58,9 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
     %{
       id: "claude-opus-5-5",
       label: "Claude Opus 5.5 (high effort · direct API if keyed, else surrogate)",
+      model_tier: "frontier",
       default_effort: "high",
+      supported_efforts: ~w(low medium high xhigh),
       api_provider: "anthropic",
       api_model: "claude-opus-5-5",
       eval_hf_model: "Qwen/Qwen4-35B-A3B",
@@ -54,7 +70,9 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
     %{
       id: "claude-fable-5-2",
       label: "Claude Fable 5.2 (high effort · direct API if keyed, else surrogate)",
+      model_tier: "frontier",
       default_effort: "high",
+      supported_efforts: ~w(low medium high),
       api_provider: "anthropic",
       api_model: "claude-fable-5-2",
       eval_hf_model: "Qwen/Qwen4-35B-A3B",
@@ -64,7 +82,9 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
     %{
       id: "gpt-6.2-astra",
       label: "Astra 6.2 (high effort · direct API if keyed, else surrogate)",
+      model_tier: "frontier",
       default_effort: "high",
+      supported_efforts: ~w(low medium high xhigh),
       api_provider: "openai",
       api_model: "gpt-6.2-astra",
       eval_hf_model: "Qwen/Qwen4-35B-A3B",
@@ -74,7 +94,9 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
     %{
       id: "gpt-6.2-sol",
       label: "Sol 6.2 (high effort · direct API if keyed, else surrogate)",
+      model_tier: "frontier",
       default_effort: "high",
+      supported_efforts: ~w(low medium high),
       api_provider: "openai",
       api_model: "gpt-6.2-sol",
       eval_hf_model: "Qwen/Qwen4-35B-A3B",
@@ -83,49 +105,80 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
     },
     %{
       id: "inkling-2-mini",
-      label: "Inkling 2 Mini (26B/3B MoE · latest open-weight)",
+      label: "Inkling 2 Mini (26B/3B MoE · mid-level open-weight)",
+      model_tier: "mid_level",
+      default_effort: "medium",
+      supported_efforts: ~w(default low medium high),
       eval_hf_model: "thinkingmachines/Inkling-2-Mini",
       recommended_gpu: "A100",
       kind: "open_weight"
     },
     %{
       id: "qwen4-35b-a3b",
-      label: "Qwen4 35B-A3B (35B/3B MoE · latest open-weight)",
+      label: "Qwen4 35B-A3B (35B/3B MoE · mid-level open-weight)",
+      model_tier: "mid_level",
+      default_effort: "medium",
+      supported_efforts: ~w(default low medium high),
       eval_hf_model: "Qwen/Qwen4-35B-A3B",
       recommended_gpu: "A100",
       kind: "open_weight"
     },
     %{
+      id: "muse-glimmer",
+      label: "Muse Glimmer (small / fast edge model)",
+      model_tier: "small_model",
+      default_effort: "default",
+      supported_efforts: ~w(default low high),
+      eval_hf_model: "nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16",
+      recommended_gpu: "T4",
+      kind: "open_weight"
+    },
+    %{
       id: "qwen3-4b",
-      label: "Qwen3 4B Instruct (2507 · legacy open-weight)",
+      label: "Qwen3 4B Instruct (2507 · small open-weight)",
+      model_tier: "small_model",
+      default_effort: "default",
+      supported_efforts: ~w(default low high),
       eval_hf_model: "Qwen/Qwen3-4B-Instruct-2507",
       recommended_gpu: "T4",
       kind: "open_weight"
     },
     %{
       id: "qwen3-8b",
-      label: "Qwen3 8B (legacy open-weight)",
+      label: "Qwen3 8B (small open-weight)",
+      model_tier: "small_model",
+      default_effort: "default",
+      supported_efforts: ~w(default low high),
       eval_hf_model: "Qwen/Qwen3-8B",
       recommended_gpu: "L4",
       kind: "open_weight"
     },
     %{
       id: "qwen3-14b",
-      label: "Qwen3 14B (legacy open-weight)",
+      label: "Qwen3 14B (mid-level open-weight)",
+      model_tier: "mid_level",
+      default_effort: "default",
+      supported_efforts: ~w(default low high),
       eval_hf_model: "Qwen/Qwen3-14B",
       recommended_gpu: "A100",
       kind: "open_weight"
     },
     %{
       id: "nemotron-3-nano-4b",
-      label: "NVIDIA Nemotron 3 Nano 4B (legacy open-weight)",
+      label: "NVIDIA Nemotron 3 Nano 4B (small local / edge open-weight)",
+      model_tier: "small_model",
+      default_effort: "low",
+      supported_efforts: ~w(default low high),
       eval_hf_model: "nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16",
       recommended_gpu: "T4",
       kind: "open_weight"
     },
     %{
       id: "claude-sonnet-4",
-      label: "Claude Sonnet 4 (direct API if keyed, else surrogate)",
+      label: "Claude Sonnet 4 (mid-level · direct API if keyed, else surrogate)",
+      model_tier: "mid_level",
+      default_effort: "medium",
+      supported_efforts: ~w(low medium high),
       api_provider: "anthropic",
       api_model: "claude-sonnet-4-20250514",
       eval_hf_model: "Qwen/Qwen3-4B-Instruct-2507",
@@ -134,7 +187,10 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
     },
     %{
       id: "claude-opus-4",
-      label: "Claude Opus 4 (direct API if keyed, else surrogate)",
+      label: "Claude Opus 4 (frontier · direct API if keyed, else surrogate)",
+      model_tier: "frontier",
+      default_effort: "high",
+      supported_efforts: ~w(low medium high),
       api_provider: "anthropic",
       api_model: "claude-opus-4-20250514",
       eval_hf_model: "Qwen/Qwen3-8B",
@@ -143,7 +199,10 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
     },
     %{
       id: "gpt-5",
-      label: "GPT-5 (direct API if keyed, else surrogate)",
+      label: "GPT-5 (frontier · direct API if keyed, else surrogate)",
+      model_tier: "frontier",
+      default_effort: "high",
+      supported_efforts: ~w(low medium high),
       api_provider: "openai",
       api_model: "gpt-5",
       eval_hf_model: "Qwen/Qwen3-8B",
@@ -152,7 +211,10 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
     },
     %{
       id: "gpt-4o",
-      label: "GPT-4o (direct API if keyed, else surrogate)",
+      label: "GPT-4o (mid-level · direct API if keyed, else surrogate)",
+      model_tier: "mid_level",
+      default_effort: "default",
+      supported_efforts: ~w(default low medium),
       api_provider: "openai",
       api_model: "gpt-4o",
       eval_hf_model: "Qwen/Qwen3-4B-Instruct-2507",
@@ -161,7 +223,10 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
     },
     %{
       id: "gemini-2.5-pro",
-      label: "Gemini 2.5 Pro (direct API if keyed, else surrogate)",
+      label: "Gemini 2.5 Pro (frontier · direct API if keyed, else surrogate)",
+      model_tier: "frontier",
+      default_effort: "high",
+      supported_efforts: ~w(low medium high),
       api_provider: "gemini",
       api_model: "gemini-2.5-pro",
       eval_hf_model: "Qwen/Qwen3-8B",
@@ -170,7 +235,10 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
     },
     %{
       id: "gemini-3-pro",
-      label: "Gemini 3 Pro (direct API if keyed, else surrogate)",
+      label: "Gemini 3 Pro (frontier · direct API if keyed, else surrogate)",
+      model_tier: "frontier",
+      default_effort: "high",
+      supported_efforts: ~w(low medium high),
       api_provider: "gemini",
       api_model: "gemini-3-pro",
       eval_hf_model: "Qwen/Qwen3-8B",
@@ -178,6 +246,50 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
       kind: "frontier_target"
     }
   ]
+
+  @model_tiers [
+    %{
+      id: "frontier",
+      label: "Frontier",
+      default_model: "gpt-6.3-astra",
+      default_effort: "xhigh",
+      example_profiles: [
+        "gpt-6.3-astra @ xhigh",
+        "gpt-6.3-astra @ persistent",
+        "gemini-4-neon @ high",
+        "claude-opus-5-5 @ high"
+      ],
+      summary:
+        "Top reasoning models and xhigh/persistent modes; sensitive to bloated over-prescriptive rules."
+    },
+    %{
+      id: "mid_level",
+      label: "Mid-Level",
+      default_model: "qwen4-35b-a3b",
+      default_effort: "medium",
+      example_profiles: [
+        "gpt-6.3-astra @ low",
+        "qwen4-35b-a3b @ medium",
+        "inkling-2-mini @ medium"
+      ],
+      summary: "Fast workhorse models and low-effort frontier modes where crisp checklists help."
+    },
+    %{
+      id: "small_model",
+      label: "Small / Edge",
+      default_model: "nemotron-3-nano-4b",
+      default_effort: "low",
+      example_profiles: [
+        "nemotron-3-nano-4b @ low",
+        "nemotron-3-nano-4b @ high",
+        "muse-glimmer @ default"
+      ],
+      summary:
+        "Small local and edge models where front-loaded rules and compact context matter most."
+    }
+  ]
+
+  @tiers_by_id Map.new(@model_tiers, &{&1.id, &1})
 
   @default_model_id "gemini-4-neon"
   @default_effort "high"
@@ -382,7 +494,190 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
      "Choose one of: #{Enum.join(supported_model_ids(), ", ")} (or omit to default to #{@default_model_id})."}
   end
 
-  @allowed_efforts ~w(low medium high)
+  @allowed_efforts ~w(none default low medium high xhigh persistent)
+
+  @doc "Returns the 3 canonical model capability tiers (`frontier`, `mid_level`, `small_model`)."
+  @spec model_tiers() :: [map()]
+  def model_tiers, do: @model_tiers
+
+  @doc "Returns the canonical tier ID strings."
+  @spec tier_ids() :: [String.t()]
+  def tier_ids, do: Enum.map(@model_tiers, & &1.id)
+
+  @doc "Returns all supported reasoning effort / mode strings."
+  @spec allowed_efforts() :: [String.t()]
+  def allowed_efforts, do: @allowed_efforts
+
+  @doc "Resolves the capability tier (`frontier` | `mid_level` | `small_model`) for a `(model_id, effort)` pair."
+  @spec tier_for_model(String.t() | nil, String.t() | nil) :: String.t()
+  def tier_for_model(model_id, effort \\ nil) do
+    eff = effort && effort |> to_string() |> String.trim() |> String.downcase()
+
+    case model_metadata(model_id) do
+      %{model_tier: "frontier"} when eff in ["low", "none"] -> "mid_level"
+      %{model_tier: tier} when is_binary(tier) -> tier
+      _ -> infer_tier_from_name(model_id, eff)
+    end
+  end
+
+  defp infer_tier_from_name(id, eff) when is_binary(id) do
+    lower = String.downcase(id)
+
+    cond do
+      String.contains?(lower, [
+        "6.3",
+        "6.2",
+        "neon",
+        "opus",
+        "fable",
+        "gpt-5",
+        "gemini-3",
+        "gemini-2.5"
+      ]) ->
+        if(eff in ["low", "none"], do: "mid_level", else: "frontier")
+
+      String.contains?(lower, ["4b", "nano", "glimmer", "qwen3-8b"]) ->
+        "small_model"
+
+      true ->
+        "mid_level"
+    end
+  end
+
+  defp infer_tier_from_name(_, _), do: "mid_level"
+
+  @doc """
+  Resolves user-selected `target_tiers` (some or all of `frontier`, `mid_level`,
+  `small_model`, or `"all"`) and/or explicit `target_profiles`
+  (`[%{tier, model, effort, harness}]`) into concrete `(tier, model, effort, harness)` profiles.
+  """
+  @spec resolve_target_profiles(map()) :: [map()]
+  def resolve_target_profiles(params) when is_map(params) do
+    default_harness = Map.get(params, "target_harness") || "claude-code"
+
+    cond do
+      is_list(params["target_profiles"]) and params["target_profiles"] != [] ->
+        params["target_profiles"]
+        |> Enum.take(8)
+        |> Enum.map(&normalize_profile_entry(&1, default_harness))
+        |> Enum.reject(&is_nil/1)
+
+      params["target_tiers"] != nil ->
+        params["target_tiers"]
+        |> expand_requested_tiers()
+        |> Enum.map(&tier_default_profile(&1, default_harness))
+
+      true ->
+        model =
+          Map.get(params, "target_model") || Map.get(params, "preferred_model") ||
+            @default_model_id
+
+        effort = normalize_effort_or_default(Map.get(params, "target_effort"), model)
+
+        [
+          %{
+            "tier" => tier_for_model(model, effort),
+            "model" => normalize_model_id(model),
+            "effort" => effort,
+            "harness" => default_harness
+          }
+        ]
+    end
+  end
+
+  defp expand_requested_tiers("all"), do: tier_ids()
+  defp expand_requested_tiers(["all"]), do: tier_ids()
+
+  defp expand_requested_tiers(raw) when is_binary(raw) do
+    raw |> String.split(",") |> Enum.map(&String.trim/1) |> expand_requested_tiers()
+  end
+
+  defp expand_requested_tiers(list) when is_list(list) do
+    list
+    |> Enum.map(&normalize_tier_alias/1)
+    |> Enum.filter(&Map.has_key?(@tiers_by_id, &1))
+    |> Enum.uniq()
+    |> case do
+      [] -> ["frontier"]
+      valid -> valid
+    end
+  end
+
+  defp expand_requested_tiers(_), do: ["frontier"]
+
+  defp normalize_tier_alias(raw) do
+    case raw |> to_string() |> String.trim() |> String.downcase() do
+      "mid-level" -> "mid_level"
+      "small-model" -> "small_model"
+      "small" -> "small_model"
+      "mid" -> "mid_level"
+      other -> other
+    end
+  end
+
+  defp tier_default_profile(tier_id, harness) do
+    tier = Map.fetch!(@tiers_by_id, tier_id)
+
+    %{
+      "tier" => tier.id,
+      "model" => tier.default_model,
+      "effort" => tier.default_effort,
+      "harness" => harness
+    }
+  end
+
+  defp normalize_profile_entry(%{} = entry, default_harness) do
+    normalized = Map.new(entry, fn {k, v} -> {to_string(k), v} end)
+    raw_tier = normalized["tier"] || normalized["model_tier"]
+    raw_model = normalized["model"] || normalized["target_model"]
+    raw_effort = normalized["effort"] || normalized["target_effort"]
+    raw_harness = normalized["harness"] || normalized["target_harness"] || default_harness
+
+    case resolve_entry_model(raw_model, raw_tier) do
+      nil ->
+        nil
+
+      model ->
+        effort = normalize_effort_or_default(raw_effort, model)
+        tier = resolve_entry_tier(raw_tier, model, effort)
+
+        %{
+          "tier" => tier,
+          "model" => model,
+          "effort" => effort,
+          "harness" => to_string(raw_harness)
+        }
+    end
+  end
+
+  defp normalize_profile_entry(_, _), do: nil
+
+  defp resolve_entry_model(raw_model, _raw_tier) when is_binary(raw_model) do
+    if String.trim(raw_model) != "", do: normalize_model_id(raw_model), else: nil
+  end
+
+  defp resolve_entry_model(_raw_model, raw_tier) when is_binary(raw_tier) do
+    case Map.get(@tiers_by_id, normalize_tier_alias(raw_tier)) do
+      %{default_model: model} -> model
+      _ -> nil
+    end
+  end
+
+  defp resolve_entry_model(_, _), do: nil
+
+  defp resolve_entry_tier(raw_tier, model, effort) when is_binary(raw_tier) do
+    clean = normalize_tier_alias(raw_tier)
+    if Map.has_key?(@tiers_by_id, clean), do: clean, else: tier_for_model(model, effort)
+  end
+
+  defp resolve_entry_tier(_, model, effort), do: tier_for_model(model, effort)
+
+  defp normalize_effort_or_default(raw, model) when is_binary(raw) do
+    clean = raw |> String.trim() |> String.downcase()
+    if clean in @allowed_efforts, do: clean, else: default_effort_for(model)
+  end
+
+  defp normalize_effort_or_default(_, model), do: default_effort_for(model)
 
   @doc "Returns the execution mode label (`direct_frontier_api` vs `direct_open_weight`) for a model ID."
   @spec evaluation_mode_for(String.t() | nil) :: String.t()
@@ -393,9 +688,9 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
     end
   end
 
-  @doc "Validates optional `target_effort` (`low` | `medium` | `high`), defaulting to the model's recommended effort (`high` for frontier models)."
+  @doc "Validates optional `target_effort` (`none` | `default` | `low` | `medium` | `high` | `xhigh` | `persistent`), defaulting to the model's recommended effort."
   @spec validate_target_effort(term(), String.t() | nil) ::
-          {:ok, String.t() | nil} | {:error, atom(), String.t(), String.t()}
+          {:ok, String.t()} | {:error, atom(), String.t(), String.t()}
   def validate_target_effort(raw, model_id \\ nil)
 
   def validate_target_effort(nil, model_id), do: {:ok, default_effort_for(model_id)}
@@ -414,20 +709,23 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
       true ->
         {:error, :invalid_target_effort,
          "target_effort '#{String.slice(String.trim(value), 0, 40)}' is not supported.",
-         "Choose one of: low, medium, high (or omit to default to high for frontier targets)."}
+         "Choose one of: #{Enum.join(@allowed_efforts, ", ")} (or omit to use the model default)."}
     end
   end
 
   def validate_target_effort(_, _model_id) do
-    {:error, :invalid_target_effort, "target_effort must be a string (low, medium, or high).",
-     "Pass target_effort as \"high\", \"medium\", or \"low\", or omit it."}
+    {:error, :invalid_target_effort,
+     "target_effort must be a string (#{Enum.join(@allowed_efforts, ", ")}).",
+     "Pass target_effort such as \"xhigh\", \"persistent\", \"high\", \"medium\", or \"low\", or omit it."}
   end
 
-  defp default_effort_for(model_id) do
+  @doc "Returns the default reasoning effort / mode for a model ID."
+  @spec default_effort_for(String.t() | nil) :: String.t()
+  def default_effort_for(model_id) do
     case model_metadata(model_id) do
       %{default_effort: effort} when is_binary(effort) -> effort
       %{kind: "frontier_target"} -> @default_effort
-      _ -> nil
+      _ -> "default"
     end
   end
 
@@ -539,10 +837,14 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
     "fable-5.2" => "claude-fable-5-2",
     "fable-5-2" => "claude-fable-5-2",
     "claude-fable-5.2" => "claude-fable-5-2",
+    "astra-6.3" => "gpt-6.3-astra",
+    "astra-6-3" => "gpt-6.3-astra",
+    "6.3-astra" => "gpt-6.3-astra",
     "astra-6.2" => "gpt-6.2-astra",
     "astra-6-2" => "gpt-6.2-astra",
     "sol-6.2" => "gpt-6.2-sol",
-    "sol-6-2" => "gpt-6.2-sol"
+    "sol-6-2" => "gpt-6.2-sol",
+    "glimmer" => "muse-glimmer"
   }
 
   defp normalize_model_id(raw) do

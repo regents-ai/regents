@@ -514,7 +514,39 @@
           "target_model": {
             "type": "string",
             "maxLength": 120,
-            "description": "Target model (default: gemini-4-neon)."
+            "description": "Target model (e.g. gpt-6.3-astra, gemini-4-neon, qwen4-35b-a3b, nemotron-3-nano-4b, muse-glimmer)."
+          },
+          "target_effort": {
+            "type": "string",
+            "enum": [
+              "none",
+              "default",
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "persistent"
+            ],
+            "description": "Exact reasoning effort or mode tested (e.g. low vs xhigh vs persistent)."
+          },
+          "target_tiers": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "frontier",
+                "mid_level",
+                "small_model"
+              ]
+            },
+            "description": "Select some or all of the 3 model tiers (frontier, mid_level, small_model) to evaluate."
+          },
+          "target_profiles": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "Explicit [{tier, model, effort, harness}] list (for example comparing gpt-6.3-astra low vs persistent)."
           },
           "target_harness": {
             "type": "string",

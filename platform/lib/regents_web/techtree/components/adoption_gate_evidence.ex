@@ -227,10 +227,10 @@ defmodule RegentsWeb.Techtree.Components.AdoptionGateEvidence do
         <pre class="tt-ev-code"><code>{@gate["environment_check_snippet"]}</code></pre>
       </div>
 
-      <div class="tt-ev-matrix" aria-label="Tested model and harness matrix">
+      <div class="tt-ev-matrix" aria-label="Tested model, effort, tier, and harness matrix">
         <div class="tt-ev-matrix__head">
-          <span class="tt-ev-matrix__title">Tested Model × Harness Matrix</span>
-          <span class="tt-ev-matrix__scope">No universal transfer claim</span>
+          <span class="tt-ev-matrix__title">Tested Model × Effort × Harness Matrix</span>
+          <span class="tt-ev-matrix__scope">No cross-model or cross-effort transfer claim</span>
         </div>
         <ul class="tt-ev-matrix__grid">
           <li
@@ -240,7 +240,7 @@ defmodule RegentsWeb.Techtree.Components.AdoptionGateEvidence do
           >
             <span class="tt-ev-matrix__pair">
               <strong>{cell.model}</strong>
-              <code>{cell.harness}</code>
+              <code>{cell[:effort] || "default"} · {cell[:tier] || "mid_level"} · {cell.harness}</code>
             </span>
             <span class="tt-ev-matrix__badge" data-status={cell.status}>
               {matrix_status_label(cell.status)}
@@ -354,9 +354,11 @@ defmodule RegentsWeb.Techtree.Components.AdoptionGateEvidence do
         <div class="tt-ev-card__identity">
           <p class="tt-ev-card__maker">
             adoption_gate_v1 · <code>{@gate["target_model"]}</code>
+            (<code>{@gate["target_effort"] || "default"}</code>
+            · <code>{@gate["model_tier"] || "mid_level"}</code>)
             on <code>{@gate["target_harness"]}</code>
           </p>
-          <h2 id={"#{@id}-title"} class="tt-ev-card__name">Paired-Contrast Adoption Gate Verdict</h2>
+          <h2 id={"#{@id}-title"} class="tt-ev-card__name">Paired-Contrast Skill Check Verdict</h2>
         </div>
         <span class="tt-ev-verdict" data-tone={@meta.tone}>
           {@meta.short_label} · {@meta.label}
