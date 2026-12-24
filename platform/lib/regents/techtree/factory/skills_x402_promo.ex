@@ -252,15 +252,16 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
       id: "frontier",
       label: "Frontier",
       default_model: "gpt-6.3-astra",
-      default_effort: "xhigh",
+      default_effort: "high",
       example_profiles: [
-        "gpt-6.3-astra @ xhigh",
+        "gpt-6.3-astra @ high",
+        "gpt-6.3-astra @ low",
         "gpt-6.3-astra @ persistent",
         "gemini-4-neon @ high",
         "claude-opus-5-5 @ high"
       ],
       summary:
-        "Top reasoning models and xhigh/persistent modes; sensitive to bloated over-prescriptive rules."
+        "Frontier billing tier across any effort level; each (model, effort) profile can ship its own tuned Skill variant (e.g. media-use_Astra_6_3_high and media-use_Astra_6_3_low)."
     },
     %{
       id: "mid_level",
@@ -268,11 +269,13 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
       default_model: "qwen4-35b-a3b",
       default_effort: "medium",
       example_profiles: [
-        "gpt-6.3-astra @ low",
         "qwen4-35b-a3b @ medium",
-        "inkling-2-mini @ medium"
+        "inkling-2-mini @ medium",
+        "claude-sonnet-4 @ medium",
+        "gpt-4o @ default"
       ],
-      summary: "Fast workhorse models and low-effort frontier modes where crisp checklists help."
+      summary:
+        "Mid-level billing tier for fast workhorse models; effort never downgrades a frontier model into mid_level."
     },
     %{
       id: "small_model",
@@ -284,8 +287,7 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
         "nemotron-3-nano-4b @ high",
         "muse-glimmer @ default"
       ],
-      summary:
-        "Small local and edge models where front-loaded rules and compact context matter most."
+      summary: "Small / edge billing tier for compact local and low-latency models."
     }
   ]
 
@@ -508,19 +510,35 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
   @spec allowed_efforts() :: [String.t()]
   def allowed_efforts, do: @allowed_efforts
 
-  @doc "Resolves the capability tier (`frontier` | `mid_level` | `small_model`) for a `(model_id, effort)` pair."
-  @spec tier_for_model(String.t() | nil, String.t() | nil) :: String.t()
-  def tier_for_model(model_id, effort \\ nil) do
-    eff = effort && effort |> to_string() |> String.trim() |> String.downcase()
+  @model_variant_tags %{
+    "gpt-6.3-astra" => "Astra_6_3",
+    "gpt-6.2-astra" => "Astra_6_2",
+    "gpt-6.2-sol" => "Sol_6_2",
+    "gemini-4-neon" => "Gemini_4_Neon",
+    "claude-opus-5-5" => "Opus_5_5",
+    "claude-fable-5-2" => "Fable_5_2",
+    "qwen4-35b-a3b" => "Qwen4_35B",
+    "inkling-2-mini" => "Inkling_2_Mini",
+    "nemotron-3-nano-4b" => "Nemotron_3_Nano_4B",
+    "muse-glimmer" => "Muse_Glimmer",
+    "claude-opus-4" => "Opus_4",
+    "claude-sonnet-4" => "Sonnet_4",
+    "gpt-5" => "GPT_5",
+    "gpt-4o" => "GPT_4o",
+    "gemini-3-pro" => "Gemini_3_Pro",
+    "gemini-2.5-pro" => "Gemini_2_5_Pro"
+  }
 
+  @doc "Resolves the billing tier (`frontier` | `mid_level` | `small_model`) strictly from the model ID (effort never downgrades a frontier model)."
+  @spec tier_for_model(String.t() | nil, String.t() | nil) :: String.t()
+  def tier_for_model(model_id, _effort \\ nil) do
     case model_metadata(model_id) do
-      %{model_tier: "frontier"} when eff in ["low", "none"] -> "mid_level"
       %{model_tier: tier} when is_binary(tier) -> tier
-      _ -> infer_tier_from_name(model_id, eff)
+      _ -> infer_tier_from_name(model_id)
     end
   end
 
-  defp infer_tier_from_name(id, eff) when is_binary(id) do
+  defp infer_tier_from_name(id) when is_binary(id) do
     lower = String.downcase(id)
 
     cond do
@@ -534,7 +552,7 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
         "gemini-3",
         "gemini-2.5"
       ]) ->
-        if(eff in ["low", "none"], do: "mid_level", else: "frontier")
+        "frontier"
 
       String.contains?(lower, ["4b", "nano", "glimmer", "qwen3-8b"]) ->
         "small_model"
@@ -544,28 +562,77 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
     end
   end
 
-  defp infer_tier_from_name(_, _), do: "mid_level"
+  defp infer_tier_from_name(_), do: "mid_level"
+
+  @doc "Builds a canonical per-(skill, model, effort) deliverable variant ID, e.g. `media-use_Astra_6_3_high`."
+  @spec skill_variant_id(String.t() | nil, String.t() | nil, String.t() | nil) :: String.t()
+  def skill_variant_id(skill_slug, model_id, effort \\ nil) do
+    base = sanitize_skill_slug(skill_slug)
+    norm_model = normalize_model_id(model_id || @default_model_id)
+    model_tag = Map.get(@model_variant_tags, norm_model) || sanitize_model_tag(norm_model)
+    eff = normalize_effort_or_default(effort, norm_model)
+    "#{base}_#{model_tag}_#{eff}"
+  end
+
+  @doc "Extracts a filesystem-safe skill slug from explicit name or `SKILL.md` frontmatter/heading."
+  @spec extract_skill_slug(String.t() | nil, String.t()) :: String.t()
+  def extract_skill_slug(skill_md, fallback \\ "skill")
+
+  def extract_skill_slug(skill_md, fallback) when is_binary(skill_md) do
+    case Regex.run(~r/^\s*name:\s*["']?([A-Za-z0-9._-]+)["']?/m, skill_md) do
+      [_, name] -> sanitize_skill_slug(name)
+      _ -> sanitize_skill_slug(fallback)
+    end
+  end
+
+  def extract_skill_slug(_, fallback), do: sanitize_skill_slug(fallback)
+
+  defp sanitize_skill_slug(raw) when is_binary(raw) do
+    clean =
+      raw
+      |> String.trim()
+      |> String.downcase()
+      |> String.replace(~r/[^a-z0-9-]+/, "-")
+      |> String.trim("-")
+
+    if clean == "", do: "skill", else: String.slice(clean, 0, 48)
+  end
+
+  defp sanitize_skill_slug(_), do: "skill"
+
+  defp sanitize_model_tag(model_id) do
+    clean =
+      model_id
+      |> to_string()
+      |> String.replace(~r/[^A-Za-z0-9]+/, "_")
+      |> String.trim("_")
+
+    if clean == "", do: "Model", else: String.slice(clean, 0, 32)
+  end
 
   @doc """
   Resolves user-selected `target_tiers` (some or all of `frontier`, `mid_level`,
   `small_model`, or `"all"`) and/or explicit `target_profiles`
-  (`[%{tier, model, effort, harness}]`) into concrete `(tier, model, effort, harness)` profiles.
+  (`[%{tier, model, effort, harness}]`) into concrete per-`(model, effort)` deliverable profiles.
   """
   @spec resolve_target_profiles(map()) :: [map()]
   def resolve_target_profiles(params) when is_map(params) do
     default_harness = Map.get(params, "target_harness") || "claude-code"
 
+    skill_slug =
+      resolve_skill_slug_from_params(params)
+
     cond do
       is_list(params["target_profiles"]) and params["target_profiles"] != [] ->
         params["target_profiles"]
         |> Enum.take(8)
-        |> Enum.map(&normalize_profile_entry(&1, default_harness))
+        |> Enum.map(&normalize_profile_entry(&1, default_harness, skill_slug))
         |> Enum.reject(&is_nil/1)
 
       params["target_tiers"] != nil ->
         params["target_tiers"]
         |> expand_requested_tiers()
-        |> Enum.map(&tier_default_profile(&1, default_harness))
+        |> Enum.map(&tier_default_profile(&1, default_harness, skill_slug))
 
       true ->
         model =
@@ -574,15 +641,41 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
 
         effort = normalize_effort_or_default(Map.get(params, "target_effort"), model)
 
-        [
-          %{
-            "tier" => tier_for_model(model, effort),
-            "model" => normalize_model_id(model),
-            "effort" => effort,
-            "harness" => default_harness
-          }
-        ]
+        build_profile_map(
+          tier_for_model(model),
+          normalize_model_id(model),
+          effort,
+          default_harness,
+          skill_slug
+        )
+        |> List.wrap()
     end
+  end
+
+  defp resolve_skill_slug_from_params(params) do
+    explicit = params["skill_name"] || params["skill_slug"] || params["title"]
+
+    if is_binary(explicit) and String.trim(explicit) != "" do
+      sanitize_skill_slug(explicit)
+    else
+      extract_skill_slug(
+        params["proposed_skill_md"] || params["current_skill_md"] || params["skill_md"],
+        "skill"
+      )
+    end
+  end
+
+  defp build_profile_map(tier, model, effort, harness, skill_slug) do
+    variant_id = skill_variant_id(skill_slug, model, effort)
+
+    %{
+      "tier" => tier,
+      "model" => model,
+      "effort" => effort,
+      "harness" => to_string(harness),
+      "variant_id" => variant_id,
+      "output_path" => "variants/#{variant_id}/SKILL.md"
+    }
   end
 
   defp expand_requested_tiers("all"), do: tier_ids()
@@ -615,18 +708,12 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
     end
   end
 
-  defp tier_default_profile(tier_id, harness) do
+  defp tier_default_profile(tier_id, harness, skill_slug) do
     tier = Map.fetch!(@tiers_by_id, tier_id)
-
-    %{
-      "tier" => tier.id,
-      "model" => tier.default_model,
-      "effort" => tier.default_effort,
-      "harness" => harness
-    }
+    build_profile_map(tier.id, tier.default_model, tier.default_effort, harness, skill_slug)
   end
 
-  defp normalize_profile_entry(%{} = entry, default_harness) do
+  defp normalize_profile_entry(%{} = entry, default_harness, skill_slug) do
     normalized = Map.new(entry, fn {k, v} -> {to_string(k), v} end)
     raw_tier = normalized["tier"] || normalized["model_tier"]
     raw_model = normalized["model"] || normalized["target_model"]
@@ -639,18 +726,12 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
 
       model ->
         effort = normalize_effort_or_default(raw_effort, model)
-        tier = resolve_entry_tier(raw_tier, model, effort)
-
-        %{
-          "tier" => tier,
-          "model" => model,
-          "effort" => effort,
-          "harness" => to_string(raw_harness)
-        }
+        tier = resolve_entry_tier(raw_tier, model)
+        build_profile_map(tier, model, effort, raw_harness, skill_slug)
     end
   end
 
-  defp normalize_profile_entry(_, _), do: nil
+  defp normalize_profile_entry(_, _, _), do: nil
 
   defp resolve_entry_model(raw_model, _raw_tier) when is_binary(raw_model) do
     if String.trim(raw_model) != "", do: normalize_model_id(raw_model), else: nil
@@ -665,12 +746,12 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
 
   defp resolve_entry_model(_, _), do: nil
 
-  defp resolve_entry_tier(raw_tier, model, effort) when is_binary(raw_tier) do
+  defp resolve_entry_tier(raw_tier, model) when is_binary(raw_tier) do
     clean = normalize_tier_alias(raw_tier)
-    if Map.has_key?(@tiers_by_id, clean), do: clean, else: tier_for_model(model, effort)
+    if Map.has_key?(@tiers_by_id, clean), do: clean, else: tier_for_model(model)
   end
 
-  defp resolve_entry_tier(_, model, effort), do: tier_for_model(model, effort)
+  defp resolve_entry_tier(_, model), do: tier_for_model(model)
 
   defp normalize_effort_or_default(raw, model) when is_binary(raw) do
     clean = raw |> String.trim() |> String.downcase()

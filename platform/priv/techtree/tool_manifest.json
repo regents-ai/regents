@@ -511,6 +511,11 @@
             },
             "description": "Optional test cases (each optionally tagged kind: intervene or back_off); omit to auto-synthesize balanced pairs."
           },
+          "skill_name": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Skill slug used for per-(model, effort) deliverable variants (e.g. media-use -> media-use_Astra_6_3_high and media-use_Astra_6_3_low)."
+          },
           "target_model": {
             "type": "string",
             "maxLength": 120,
@@ -527,7 +532,7 @@
               "xhigh",
               "persistent"
             ],
-            "description": "Exact reasoning effort or mode tested (e.g. low vs xhigh vs persistent)."
+            "description": "Exact reasoning effort or mode tested (e.g. low vs high vs persistent)."
           },
           "target_tiers": {
             "type": "array",
@@ -539,14 +544,14 @@
                 "small_model"
               ]
             },
-            "description": "Select some or all of the 3 model tiers (frontier, mid_level, small_model) to evaluate."
+            "description": "Select some or all of the 3 model billing tiers (frontier, mid_level, small_model); effort never downgrades a model's billing tier."
           },
           "target_profiles": {
             "type": "array",
             "items": {
               "type": "object"
             },
-            "description": "Explicit [{tier, model, effort, harness}] list (for example comparing gpt-6.3-astra low vs persistent)."
+            "description": "Explicit [{model, effort, harness}] list to produce separate per-(model, effort) Skill variants (e.g. media-use_Astra_6_3_high and media-use_Astra_6_3_low)."
           },
           "target_harness": {
             "type": "string",

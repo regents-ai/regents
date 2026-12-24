@@ -687,6 +687,12 @@
           "description": "Your proposed SKILL.md edit to verify before shipping."
         },
         {
+          "field": "skill_name",
+          "type": "string",
+          "required": false,
+          "description": "Skill slug used for per-(model, effort) deliverable variants (e.g. media-use -> media-use_Astra_6_3_high, media-use_Astra_6_3_low)."
+        },
+        {
           "field": "target_model",
           "type": "string",
           "required": false,
@@ -702,13 +708,13 @@
           "field": "target_tiers",
           "type": "array",
           "required": false,
-          "description": "Select some or all of the 3 model tiers: frontier, mid_level, small_model."
+          "description": "Select some or all of the 3 model billing tiers (frontier, mid_level, small_model); effort never downgrades a model's billing tier."
         },
         {
           "field": "target_profiles",
           "type": "array",
           "required": false,
-          "description": "Explicit [{tier, model, effort, harness}] profiles to compare (for example gpt-6.3-astra at low vs persistent)."
+          "description": "Explicit [{model, effort, harness}] profiles to produce separate per-(model, effort) Skill variants (e.g. media-use_Astra_6_3_high and media-use_Astra_6_3_low)."
         },
         {
           "field": "target_harness",

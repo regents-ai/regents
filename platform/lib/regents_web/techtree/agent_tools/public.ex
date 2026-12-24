@@ -294,8 +294,9 @@ defmodule RegentsWeb.Techtree.AgentTools.Public do
     end
 
     action :check_skill, :map do
-      description "Check a proposed SKILL.md edit against your current SKILL.md in one call for a specific (model, effort, tier, harness) profile or subset of the 3 tiers (frontier, mid_level, small_model). Defaults to a $0 instant diff, secret scan, and paired-case preflight (dry_run: true); pass dry_run: false to run a live paired check ($1 quick / $3 standard / $5 deep) over Base x402, Tempo MPP, or Stripe."
+      description "Check a proposed SKILL.md edit against your current SKILL.md in one call for one or more (model, effort, harness) profiles across the 3 model billing tiers (frontier, mid_level, small_model). Effort never downgrades a model's billing tier; multi-profile runs return separate per-(model, effort) Skill variants (e.g. media-use_Astra_6_3_high and media-use_Astra_6_3_low). Defaults to a $0 instant diff, secret scan, and paired-case preflight (dry_run: true)."
 
+      argument :skill_name, :string, allow_nil?: true, constraints: [max_length: 80]
       argument :current_skill_md, :string, allow_nil?: false
       argument :proposed_skill_md, :string, allow_nil?: false
       argument :cases, {:array, :map}, allow_nil?: true
