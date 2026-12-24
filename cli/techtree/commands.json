@@ -665,6 +665,66 @@
       ]
     },
     {
+      "command": "skills check",
+      "description": "Check a proposed SKILL.md edit against your current SKILL.md in one call ($0 instant diff/secret/contrast preflight by default, or dry_run: false for a live $1-$5 paired check over Base x402, Tempo MPP, or Stripe).",
+      "operation_id": "checkTechtreeSkill",
+      "webmcp": "techtree_check_skill",
+      "method": "POST",
+      "path": "/api/v1/techtree/skills/check",
+      "authority": "public",
+      "effect": "write",
+      "stdin_fields": [
+        {
+          "field": "current_skill_md",
+          "type": "string",
+          "required": true,
+          "description": "Your current SKILL.md baseline."
+        },
+        {
+          "field": "proposed_skill_md",
+          "type": "string",
+          "required": true,
+          "description": "Your proposed SKILL.md edit to verify before shipping."
+        },
+        {
+          "field": "target_model",
+          "type": "string",
+          "required": false,
+          "description": "Target model (default: gemini-4-neon)."
+        },
+        {
+          "field": "target_harness",
+          "type": "string",
+          "required": false,
+          "description": "Harness the Skill runs in (claude-code, codex, cloak, pi, openclaw, hermes, verifiers, harbor, custom)."
+        },
+        {
+          "field": "depth",
+          "type": "string",
+          "required": false,
+          "description": "Check depth: quick ($1, 3 repeats), standard ($3, 5 repeats), or deep ($5, 8 repeats)."
+        },
+        {
+          "field": "dry_run",
+          "type": "boolean",
+          "required": false,
+          "description": "Defaults to true ($0 instant diff, secret check, and contrast balance). Pass false to submit a live paid check."
+        },
+        {
+          "field": "cases",
+          "type": "array",
+          "required": false,
+          "description": "Optional test cases (each optionally tagged kind: intervene or back_off); omit to auto-synthesize balanced pairs."
+        },
+        {
+          "field": "rail",
+          "type": "string",
+          "required": false,
+          "description": "Optional payment rail when dry_run is false (dual, x402, mpp, stripe)."
+        }
+      ]
+    },
+    {
       "command": "environments uplift-discovery",
       "description": "Inspect permissionless $10.00 Environment Uplift 3-rail API (Base x402, Tempo MPP, Stripe MPP Shared Payment Tokens, Stripe Checkout), target harnesses (harbor, openenv, verifiers), and soundness contract (oracle=1.0, nop=0.0).",
       "operation_id": "discoverTechtreeEnvironmentsUplift",

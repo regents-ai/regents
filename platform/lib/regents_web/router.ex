@@ -970,6 +970,7 @@ defmodule RegentsWeb.Router do
     get "/publication-keys/:key_id", PublicationKeyController, :show
     get "/skills/uplift", SkillsX402Controller, :discovery
     options "/skills/uplift", SkillsX402Controller, :preflight
+    options "/skills/check", SkillsX402Controller, :preflight
     get "/skills/uplift/x402", SkillsX402Controller, :discovery
     options "/skills/uplift/x402", SkillsX402Controller, :preflight
     get "/skills/uplift/mpp", SkillsX402Controller, :discovery
@@ -1124,6 +1125,7 @@ defmodule RegentsWeb.Router do
   scope "/api/v1/techtree", RegentsWeb.Techtree do
     pipe_through [:api, :techtree_skills_x402_auth]
     post "/skills/uplift", SkillsX402Controller, :create
+    post "/skills/check", SkillsX402Controller, :check_skill
     post "/skills/uplift/x402", SkillsX402Controller, :create
     post "/skills/uplift/mpp", SkillsX402Controller, :create
     post "/skills/uplift/stripe", SkillsX402Controller, :create_stripe

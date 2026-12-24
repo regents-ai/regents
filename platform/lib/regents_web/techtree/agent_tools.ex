@@ -84,6 +84,16 @@ defmodule RegentsWeb.Techtree.AgentTools do
       annotations(tool_hints(:repeatable, open_world: true))
     end
 
+    tool :techtree_check_skill,
+         resource_ref(RegentsWeb.Techtree.AgentTools.Public),
+         :check_skill do
+      title("Check a Skill edit before shipping")
+
+      description "Test a proposed SKILL.md edit against your current SKILL.md in one call. Defaults to a $0 instant diff, secret check, and paired-case preflight (dry_run: true); pass dry_run: false (with Base x402, Tempo MPP, or Stripe) to run a live paired check ($1 quick / $3 standard / $5 deep) and get a plain verdict, worst-case regression, and rollback command."
+
+      annotations(tool_hints(:repeatable, open_world: true))
+    end
+
     tool :techtree_environments_uplift_submit,
          resource_ref(RegentsWeb.Techtree.AgentTools.Public),
          :environments_uplift_submit do
