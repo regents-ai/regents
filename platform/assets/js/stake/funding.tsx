@@ -12,7 +12,7 @@ import {
   type FundingReview, type Order, checkCapacity, confirmCredit, matchesOrder,
   regent, staking, stakingCalls, stakingOrder,
 } from "./order"
-import {needsNewQuote, quoteRegent} from "./regent_pool"
+import {liquidityVenues, needsNewQuote, quoteRegent} from "./regent_pool"
 
 const rpc: Record<number, string> = {
   1: "https://ethereum-rpc.publicnode.com",
@@ -43,7 +43,7 @@ export function mountFunding(
   const order = stakingOrder(review)
   const root = createRoot(node)
   root.render(
-    <SpiceFlowProvider network="mainnet" mode="7702" privy="spicenet"
+    <SpiceFlowProvider network="mainnet" mode="7702" privy="spicenet" liquidityVenues={liquidityVenues}
       supportedChainIds={chains} rpcOverrides={rpc} apiUrl="https://tx-submission-api.spicenet.io">
       <FundingAccount order={order} current={current} lock={lock} report={report} />
     </SpiceFlowProvider>,

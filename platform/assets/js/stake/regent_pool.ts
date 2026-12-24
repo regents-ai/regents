@@ -1,4 +1,7 @@
-import {UNIV4_BASE_CONFIG, type ExactOutputVenue, type ResolvedExactOutputSwap} from "@spicenet-io/spiceflow-ui"
+import {
+  DEFAULT_LIQUIDITY_VENUES, UNIV4_BASE_CONFIG, type ExactOutputVenue,
+  type LiquidityVenuesConfig, type ResolvedExactOutputSwap,
+} from "@spicenet-io/spiceflow-ui"
 import {
   type Address, decodeFunctionData, encodeAbiParameters, encodeFunctionData, isAddressEqual, parseAbi,
   parseAbiParameters, zeroAddress,
@@ -10,6 +13,16 @@ const weth = "0x4200000000000000000000000000000000000006"
 const {quoter, permit2, universalRouter} = UNIV4_BASE_CONFIG
 const routerAbi = parseAbi(["function execute(bytes,bytes[],uint256) payable"])
 const venue = "REGENT · Uniswap v4"
+
+// The hooked REGENT endpoint needs the explicit path below. Keep direct
+// Base quotes and source venues, without probing every hookless Base hop.
+export const liquidityVenues: LiquidityVenuesConfig = {
+  includeDefaults: false,
+  venues: DEFAULT_LIQUIDITY_VENUES.map(v => v.chainId === regent.chainId && v.protocol !== "metric"
+    ? {...v, hubCurrencies: [], hubPaths: []}
+    : v),
+}
+
 const quoterAbi = parseAbi([
   "struct Hop {address intermediateCurrency; uint24 fee; int24 tickSpacing; address hooks; bytes hookData;}",
   "struct Quote {address exactCurrency; Hop[] path; uint128 exactAmount;}",

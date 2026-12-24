@@ -4,9 +4,9 @@ import {
   decodeAbiParameters, decodeFunctionData, encodeAbiParameters, encodeEventTopics, encodeFunctionData,
   erc20Abi, getAddress, maxUint256, parseAbi, parseAbiParameters, zeroAddress,
 } from "viem"
-import {UNIV4_BASE_CONFIG, createExactOutputRegistry} from "@spicenet-io/spiceflow-ui"
+import {DEFAULT_LIQUIDITY_VENUES, UNIV4_BASE_CONFIG, createExactOutputRegistry} from "@spicenet-io/spiceflow-ui"
 import {baseClient, confirmCredit, creditedBalance, matchesOrder, regent, staking, stakingCalls, stakingOrder} from "./order.ts"
-import {needsNewQuote, quoteRegent} from "./regent_pool.ts"
+import {liquidityVenues, needsNewQuote, quoteRegent} from "./regent_pool.ts"
 
 const owner = "0x1111111111111111111111111111111111111111"
 const receiver = "0x2222222222222222222222222222222222222222"
@@ -105,6 +105,16 @@ test("receipt verification reconciles only a later update for this receiver in t
   await assert.rejects(verify(), /receiver/)
   updates.mock.mockImplementation(async () => [withdrawal])
   await verify()
+})
+
+test("keeps source venues and limits Base discovery to direct pairs and the explicit hooked path", () => {
+  assert.equal(liquidityVenues.includeDefaults, false)
+  assert.equal(liquidityVenues.venues.length, DEFAULT_LIQUIDITY_VENUES.length)
+  DEFAULT_LIQUIDITY_VENUES.forEach((venue, index) => {
+    const route = liquidityVenues.venues[index]
+    if (venue.chainId !== regent.chainId || venue.protocol === "metric") assert.deepEqual(route, venue)
+    else assert.deepEqual(route, {...venue, hubCurrencies: [], hubPaths: []})
+  })
 })
 
 test("SDK exact output route bounds both approvals and the Base swap and pays the routing account", async t => {
