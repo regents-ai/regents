@@ -47,8 +47,9 @@
   color: var(--release-blue);
 }
 
-.release-map__center > svg { width: 7.8cqw; }
+.release-map__center > svg { width: 7.8cqw; color: var(--iris); }
 .release-map__wordmark {
+  color: light-dark(var(--iris), var(--palette-white));
   margin: .45cqw 0;
   font-size: 3.8cqw;
   line-height: 1;

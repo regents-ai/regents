@@ -27,6 +27,7 @@
      stark white on dark). Light mode uses crisp dark-on-light foreground. */
   --color-fg: var(--palette-white);
   --color-fg-muted: var(--rg-cloak-muted-dark);
+  --iris: light-dark(color-mix(in srgb, var(--palette-cloak-violet) 57%, var(--palette-black)), var(--palette-cloak-violet));
   --hairline: color-mix(in srgb, var(--palette-white) 12%, transparent);
   --hairline-strong: color-mix(in srgb, var(--palette-white) 22%, transparent);
 
