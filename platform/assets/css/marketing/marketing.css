@@ -559,6 +559,69 @@
     text-decoration: none;
     transition: color var(--duration-fast) var(--ease-out);
   }
+  .footer__art {
+    position: relative;
+    margin-block-start: var(--space-4);
+    aspect-ratio: 9 / 4;
+  }
+  .footer__art img,
+  .footer__art canvas {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+  }
+  .footer__art canvas {
+    visibility: hidden;
+  }
+  .footer__art[data-art-ready="true"] canvas {
+    visibility: visible;
+  }
+  .footer__art button,
+  .footer__play {
+    display: none;
+  }
+  .footer__art[data-art-ready="true"] button,
+  .footer__art[data-paused] .footer__play {
+    display: block;
+  }
+  .footer__art[data-paused] .footer__pause {
+    display: none;
+  }
+  .footer__art button {
+    position: absolute;
+    inset-block-end: var(--space-1);
+    inset-inline-end: var(--space-1);
+    inline-size: 2.75rem;
+    block-size: 2.75rem;
+    padding: 0.875rem;
+    border-radius: 50%;
+    background: var(--color-surface);
+    color: var(--color-fg);
+    box-shadow: var(--shadow-sm);
+    cursor: pointer;
+  }
+  /* Keep the control above the product names, including long names on phones. */
+  .footer__art[data-footer-art="regents"] button {
+    inset-block-end: 24%;
+  }
+  .footer__art button svg {
+    display: block;
+    inline-size: 100%;
+  }
+  @media (hover: hover) {
+    .footer__art:not(:hover, :focus-within, [data-paused]) button {
+      opacity: 0;
+    }
+  }
+  @media (max-width: 751px) {
+    .footer__art {
+      aspect-ratio: 9 / 16;
+    }
+    .footer__art[data-footer-art="cloak"] {
+      aspect-ratio: 4 / 5;
+    }
+  }
   .footer__huge {
     display: block;
     margin-block-start: var(--space-4);

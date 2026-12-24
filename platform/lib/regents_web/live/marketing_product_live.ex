@@ -2543,7 +2543,7 @@ defmodule RegentsWeb.MarketingProductLive do
           visitor_os={@cloak_visitor_os}
         />
         <div class="frame cloak-marketing-footer">
-          <Marketing.footer current="cloak" huge="Cloak" />
+          <Marketing.footer current="cloak" huge="Cloak" art={@product == :cloak} />
         </div>
       </main>
       <div class="visually-hidden" id="announce" role="status"></div>

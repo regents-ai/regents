@@ -48,6 +48,7 @@ import {DocsGalleryInteractive, DocsHeroInteractive, DocsHeroShader} from "./hoo
 import {PaperMap} from "./hooks/paper_map"
 import {HeroChevron} from "./hooks/hero_chevron"
 import {HomeHeroWords} from "./hooks/home_hero_words"
+import {FooterArt} from "./hooks/footer_art"
 import {installPublicHeader, MarketingPage} from "./hooks/marketing_page"
 import {MotionCount, MotionList, MotionNote, MotionRefusal, MotionStep, MotionTick} from "./hooks/motion/moments"
 import {MotionCascade, MotionTabs, ShellViews} from "./hooks/motion/reveals"
@@ -286,6 +287,7 @@ const hooks = {
   IosSplashInteractive,
   KeyfleetShell,
   LabBlocks,
+  FooterArt,
   MarketingPage,
   MotionArrivals,
   MotionCascade,

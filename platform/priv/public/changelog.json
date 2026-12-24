@@ -5,6 +5,17 @@
       "label": "Regents",
       "releases": [
         {
+          "id": "regents-cloak-footer-art",
+          "date": "2026-12-24",
+          "version": "Website update",
+          "title": "Explore Regents and Cloak in motion",
+          "summary": "The home page cycles through seven apps. On the Cloak page, the crown transforms into symbols for local AI, private cloud, peer-to-peer serving and private payments.",
+          "improvements": [
+            "Pause either animation with the control in the corner. Turn on reduced motion on your device to see a still image instead."
+          ],
+          "fixes": []
+        },
+        {
           "id": "cloak-intro-and-release-map",
           "date": "2026-12-23",
           "version": "Website update",

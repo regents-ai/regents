@@ -8,6 +8,8 @@ defmodule RegentsWeb.Components.Marketing do
 
   use RegentsWeb, :html
 
+  alias Phoenix.LiveView.JS
+
   alias RegentsWeb.Components.{AgentTools, ThemeSwitch}
   alias RegentsWeb.Stake.TokenLinks
 
@@ -769,6 +771,7 @@ defmodule RegentsWeb.Components.Marketing do
 
   attr :current, :string, default: "regents"
   attr :huge, :string, required: true
+  attr :art, :boolean, default: false
 
   def footer(assigns) do
     assigns =
@@ -856,7 +859,39 @@ defmodule RegentsWeb.Components.Marketing do
           <a href="/terms">Terms of use</a>
         </nav>
       </div>
-      <span class="footer__huge" aria-hidden="true">{@huge}</span>
+      <div
+        :if={@art}
+        class="footer__art"
+        id={"footer-art-#{@current}"}
+        data-footer-art={@current}
+        phx-hook="FooterArt"
+        phx-mounted={JS.ignore_attributes(["data-art-ready", "data-paused"])}
+        phx-update="ignore"
+      >
+        <picture>
+          <source media="(max-width: 751px)" srcset={~p"/images/footer/#{@current <> "-mobile.jpg"}"} />
+          <img
+            loading="lazy"
+            decoding="async"
+            src={~p"/images/footer/#{@current <> ".jpg"}"}
+            alt={
+              if @current == "cloak",
+                do:
+                  "Cloak — personal agents, local AI, private cloud, P2P serving and private payments",
+                else:
+                  "Regents — Techtree, Cloak, Regents Mobile, Autolaunch, Patchbay, Keyfleet and SIWA"
+            }
+          />
+        </picture>
+        <canvas aria-hidden="true"></canvas>
+        <button type="button" aria-label="Pause animation">
+          <svg viewBox="0 0 16 16" aria-hidden="true" fill="currentColor">
+            <path class="footer__pause" d="M3 2h3v12H3zM10 2h3v12h-3z" />
+            <path class="footer__play" d="M4 1.5 14 8 4 14.5Z" />
+          </svg>
+        </button>
+      </div>
+      <span :if={!@art} class="footer__huge" aria-hidden="true">{@huge}</span>
     </footer>
     """
   end
