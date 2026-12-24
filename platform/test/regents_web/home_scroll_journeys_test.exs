@@ -152,20 +152,24 @@ defmodule RegentsWeb.HomeScrollJourneysTest do
     assert Floki.text(Floki.find(process, "#process-title")) |> String.trim() == "Process"
   end
 
-  test "/cloak renders the Cloak 4-mode scroll journey immediately after the hero and before the blue showcase and four modes" do
+  test "/cloak places the integration map between the hero and the 4-mode scroll journey and before the blue showcase and four modes" do
     html = get_html("/cloak", 12)
     {:ok, doc} = Floki.parse_document(html)
 
-    assert html =~ "Local AI."
-    assert html =~ "Cloud power."
-    assert html =~ "Private money."
+    heading =
+      doc |> Floki.find("#cloak-heading") |> Floki.text() |> String.split() |> Enum.join(" ")
+
+    assert heading == "One app for local AI, confidential AI, and agent-native P2P."
+    refute heading =~ "paranoid mode"
     refute html =~ "Regents Cloak · Free macOS, Windows &amp; Linux app · MIT open source"
 
-    assert html =~
-             "Run AI on your computer. Choose what to share with a cloud model. Review work and payments before you commit."
+    projects = Floki.find(doc, ".release-map__project")
+    assert length(projects) == 82
 
-    hero_subtitle_text = doc |> Floki.find(".cloak-hero__subtitle") |> Floki.text()
-    refute hero_subtitle_text =~ "paranoid mode"
+    for project <- projects do
+      [name] = Floki.attribute(project, "aria-label")
+      assert Floki.attribute(project, "href") == [Map.fetch!(Cloak.integration_links(), name)]
+    end
 
     modes_section = Floki.find(doc, "section#modes")
     assert Floki.text(modes_section) =~ "Inspired by Vitalik's"
@@ -184,9 +188,7 @@ defmodule RegentsWeb.HomeScrollJourneysTest do
     assert Floki.attribute(platform_buttons, "data-os-badge") == [
              "mac",
              "windows",
-             "linux",
-             "ios",
-             "android"
+             "linux"
            ]
 
     assert Enum.all?(platform_buttons, &(Floki.attribute(&1, "title") == []))
@@ -196,7 +198,8 @@ defmodule RegentsWeb.HomeScrollJourneysTest do
     {integrations_pos, _} = :binary.match(html, ~s(id="integrations"))
     {stage_pos, _} = :binary.match(html, ~s(class="cloak-stage"))
     {modes_pos, _} = :binary.match(html, ~s(id="modes"))
-    assert hero_end_pos < journey_pos
+    {map_pos, _} = :binary.match(html, ~s(id="integrations-heading"))
+    assert hero_end_pos < map_pos and map_pos < journey_pos
     assert journey_pos < integrations_pos
     assert integrations_pos < stage_pos
     assert stage_pos < modes_pos

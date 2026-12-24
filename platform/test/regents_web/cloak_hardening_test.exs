@@ -387,10 +387,10 @@ defmodule RegentsWeb.CloakHardeningTest do
       page_down = String.downcase(page_html)
 
       for required <- [
-            "Local AI.",
-            "Cloud power.",
-            "Private money.",
-            "Run AI on your computer. Choose what to share with a cloud model. Review work and payments before you commit.",
+            "One app for local AI,",
+            "confidential AI, and",
+            "agent-native P2P.",
+            "82 integrations for your local agent to thrive",
             "Inspired by Vitalik",
             "Grok Build",
             "Quote the renewal clause",
@@ -879,7 +879,11 @@ defmodule RegentsWeb.CloakHardeningTest do
              )
 
       # Locked founder hero headline must stay intact.
-      assert Cloak.heading() == ["Local AI.", "Cloud power.", "Private money."]
+      assert Cloak.heading() == [
+               "One app for local AI,",
+               "confidential AI, and",
+               "agent-native P2P."
+             ]
 
       # Flagship route stories section renders all 18 verified human+agent route stories with honest status bounds.
       page_html = render_component(&CloakLive.page/1, %{})

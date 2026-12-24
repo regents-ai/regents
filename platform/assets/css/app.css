@@ -58,6 +58,7 @@
 @import "./marketing/index.css";
 @import "./pages/cloak.css";
 @import "./pages/cloak_releases.css";
+@import "./pages/cloak_home.css";
 @import "./components/cloak_brand_logos.css";
 @import "./pages/cloak_guides.css";
 @import "./pages/cloak_benchmarks.css";

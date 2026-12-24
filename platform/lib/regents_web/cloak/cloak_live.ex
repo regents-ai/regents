@@ -89,8 +89,13 @@ defmodule RegentsWeb.Cloak.CloakLive do
         Map.update(acc, item.group, 1, &(&1 + 1))
       end)
 
+    [lead, middle, emphasis] = Cloak.heading()
+
     assigns =
       assign(assigns,
+        lead: lead,
+        middle: middle,
+        emphasis: emphasis,
         ecosystem: Cloak.ecosystem(),
         integrations_gallery: integrations_gallery,
         integration_groups: integration_groups,
@@ -116,99 +121,148 @@ defmodule RegentsWeb.Cloak.CloakLive do
 
     ~H"""
     <section id="cloak-page" class="cloak" aria-labelledby="cloak-heading">
-      <header class="cloak-hero cloak-hero--editorial">
-        <div class="cloak-hero__headline">
-          <picture class="cloak-hero__icon-wrap">
-            <source srcset={~p"/images/cloak/icon.png"} media="(prefers-reduced-motion: reduce)" />
-            <img
-              class="cloak-hero__icon"
-              src={~p"/images/cloak/icon-loop.gif"}
-              width="60"
-              height="60"
-              alt=""
-            />
-          </picture>
-          <h1 id="cloak-heading" tabindex="-1">
-            <span :for={line <- Cloak.heading()} class="cloak-hero__line">{line}</span>
-          </h1>
-        </div>
-        <p class="cloak-hero__subtitle"><.inline_parts parts={Cloak.hero_compact()} /></p>
-        <.download_actions
-          download_cta={@download_cta}
-          checksums={@checksums}
-          platform_releases={@platform_releases}
-        >
-          <a href={~p"/cloak/releases"} class="cloak-button">What's new in v0.12.0</a>
-          <button
-            id="cloak-watch"
-            class="cloak-button"
-            type="button"
-            aria-haspopup="dialog"
-            aria-controls="cloak-intro"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-              focusable="false"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linejoin="round"
-            >
-              <path d="M7 4.5v15l12-7.5z" />
+      <link rel="stylesheet" href={~p"/images/cloak/films/assets/player.css"} />
+      <div class="cloak-home">
+        <header class="cloak-hero cloak-hero--editorial">
+          <div class="cloak-home__identity">
+            <svg class="cloak-home__signal" aria-hidden="true" viewBox="0 0 300 52">
+              <defs>
+                <pattern id="cloak-pixel-field" width="7" height="7" patternUnits="userSpaceOnUse">
+                  <rect width="2" height="2" fill="currentColor" />
+                </pattern>
+              </defs>
+              <rect width="300" height="52" fill="url(#cloak-pixel-field)" />
             </svg>
-            <span>{Cloak.watch_label()}</span>
-            <span class="cloak-button__time">{Cloak.watch_time()}</span>
-          </button>
-        </.download_actions>
-        <div class="cloak-hero__platform-bar">
-          <div
-            id="cloak-hero-platforms"
-            class="cloak-hero__platforms"
-            role="group"
-            aria-label="Supported platforms"
+            <svg
+              class="cloak-home__crown"
+              viewBox="0 0 178 106"
+              fill="currentColor"
+              aria-hidden="true"
+            >
+              <use href="#mark-crown" />
+            </svg>
+            <span>Cloak</span>
+            <svg class="cloak-home__signal" aria-hidden="true" viewBox="0 0 300 52">
+              <rect width="300" height="52" fill="url(#cloak-pixel-field)" />
+            </svg>
+          </div>
+          <h1 id="cloak-heading" tabindex="-1">
+            <span>{@lead}{" "}</span>
+            <span>{@middle} <em>{@emphasis}</em></span>
+          </h1>
+          <div class="cloak-home__action-area">
+            <.download_actions
+              download_cta={@download_cta}
+              checksums={@checksums}
+              platform_releases={@platform_releases}
+            >
+              <a href={~p"/cloak/releases"} class="cloak-button">What's new in v0.12.0</a>
+              <button
+                id="cloak-watch"
+                class="cloak-button"
+                type="button"
+                aria-haspopup="dialog"
+                aria-controls="cloak-intro"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                  focusable="false"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linejoin="round"
+                >
+                  <path d="M7 4.5v15l12-7.5z" />
+                </svg>
+                <span>{Cloak.watch_label()}</span>
+                <span class="cloak-button__time">{Cloak.watch_time()}</span>
+              </button>
+            </.download_actions>
+            <div class="cloak-hero__platform-bar">
+              <div
+                id="cloak-hero-platforms"
+                class="cloak-hero__platforms"
+                role="group"
+                aria-label="Supported platforms"
+              >
+                <button
+                  type="button"
+                  class="cloak-hero__platform"
+                  data-os-badge="mac"
+                  data-active={to_string(@download_cta.os == "mac")}
+                  aria-pressed={to_string(@download_cta.os == "mac")}
+                  aria-label="macOS"
+                >
+                  <.apple_mark />
+                </button>
+                <button
+                  type="button"
+                  class="cloak-hero__platform"
+                  data-os-badge="windows"
+                  data-active={to_string(@download_cta.os == "windows")}
+                  aria-pressed={to_string(@download_cta.os == "windows")}
+                  aria-label="Windows"
+                >
+                  <.windows_mark />
+                </button>
+                <button
+                  type="button"
+                  class="cloak-hero__platform"
+                  data-os-badge="linux"
+                  data-active={to_string(@download_cta.os == "linux")}
+                  aria-pressed={to_string(@download_cta.os == "linux")}
+                  aria-label="Linux"
+                >
+                  <.linux_mark />
+                </button>
+              </div>
+              <div class="cloak-hero__meta">
+                <p id="cloak-hero-facts" class="cloak-hero__facts" aria-live="polite">{@facts}</p>
+                <.link id="cloak-other-os" class="cloak-hero__alt-os" navigate={~p"/cloak/download"}>
+                  Other OS Versions
+                </.link>
+              </div>
+            </div>
+          </div>
+        </header>
+        <div class="cloak-home__map-wrap cloak-releases">
+          <div class="cloak-home__map-rule">
+            <h2 id="integrations-heading">
+              {map_size(Cloak.integration_links())} integrations for your local agent to thrive
+            </h2>
+          </div>
+          <section
+            id="cloak-integration-films"
+            class="release-map"
+            aria-labelledby="integrations-heading"
+            phx-hook=".IntegrationFilms"
+            phx-update="ignore"
+            data-player={~p"/images/cloak/films/player.js"}
           >
-            <button
-              type="button"
-              class="cloak-hero__platform"
-              data-os-badge="mac"
-              data-active={to_string(@download_cta.os == "mac")}
-              aria-pressed={to_string(@download_cta.os == "mac")}
-              aria-label="macOS"
-            >
-              <.apple_mark />
-            </button>
-            <button
-              type="button"
-              class="cloak-hero__platform"
-              data-os-badge="windows"
-              data-active={to_string(@download_cta.os == "windows")}
-              aria-pressed={to_string(@download_cta.os == "windows")}
-              aria-label="Windows"
-            >
-              <.windows_mark />
-            </button>
-            <button
-              type="button"
-              class="cloak-hero__platform"
-              data-os-badge="linux"
-              data-active={to_string(@download_cta.os == "linux")}
-              aria-pressed={to_string(@download_cta.os == "linux")}
-              aria-label="Linux"
-            >
-              <.linux_mark />
-            </button>
-          </div>
-          <div class="cloak-hero__meta">
-            <p id="cloak-hero-facts" class="cloak-hero__facts" aria-live="polite">{@facts}</p>
-            <.link id="cloak-other-os" class="cloak-hero__alt-os" navigate={~p"/cloak/download"}>
-              Other OS Versions
-            </.link>
-          </div>
+            <div class="release-map__center">
+              <svg viewBox="0 0 178 106" fill="currentColor" aria-hidden="true">
+                <use href="#mark-crown" />
+              </svg>
+              <span class="release-map__wordmark">Cloak</span>
+              <a class="release-map__read" href="#cloak-journey">Explore the four modes ↓</a>
+            </div>
+            <Cloak.Releases.project_columns />
+          </section>
+          <script :type={Phoenix.LiveView.ColocatedHook} name=".IntegrationFilms">
+            export default {
+              async mounted() {
+                const { mount } = await import(this.el.dataset.player)
+                if (this.el.isConnected) this.cleanup = mount(this.el)
+              },
+              destroyed() {
+                this.cleanup?.()
+              }
+            }
+          </script>
         </div>
-      </header>
+      </div>
 
-      <%!-- 4-mode scroll journey (starts immediately above the fold) --%>
       <CloakJourney.story
         id="cloak-journey"
         title="Four modes — scroll to explore"
@@ -1003,12 +1057,6 @@ defmodule RegentsWeb.Cloak.CloakLive do
         }
       </script>
     </section>
-    """
-  end
-
-  defp inline_parts(assigns) do
-    ~H"""
-    <span phx-no-format><%= for part <- @parts do %><%= case part do %><% {:text, text} -> %>{text}<% {:link, label, href} -> %><a href={href} target="_blank" rel="noopener noreferrer">{label}</a><% end %><% end %></span>
     """
   end
 

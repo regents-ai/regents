@@ -1,0 +1,80 @@
+/* Loaded by the market map. No changes to the underlying project grid. */
+html:has(dialog.cloak-demo[open]){overflow:hidden}
+dialog.cloak-demo{--cd-line:light-dark(#dfdfe4,#35353a);--cd-secondary:light-dark(#50505c,#bdbdc6);--cd-link:light-dark(#6930bd,#bf9afc);width:min(956px,94vw,calc((100dvh - 270px)*1.77778));min-width:min(94vw,410px);max-width:94vw;max-height:96dvh;box-sizing:border-box;padding:0;margin:auto;border-radius:20px;color:light-dark(#141316,#f8f7fa);background:light-dark(#fff,#171719);box-shadow:0 22px 120px #0007,0 0 0 1px var(--cd-line);border:0;font:400 16px/1.42 Geist,var(--font-family-sans,system-ui),sans-serif;overscroll-behavior:contain}
+dialog.cloak-demo::backdrop{background:rgba(2,2,5,.69);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.cloak-demo :is(.cd-top,.cd-title,.cd-audio,.cd-more,.cd-link){display:flex;align-items:center}
+.cloak-demo .cd-top{padding:14px 17px 14px 23px;gap:12px}
+.cloak-demo .cd-title{flex:1;gap:12px;min-width:0}
+.cloak-demo .cd-title img{border-radius:9px;width:38px;height:38px}
+.cloak-demo :is(.cd-section,.cd-tag){font-size:13px;letter-spacing:-.01em;color:var(--cd-secondary)}
+.cloak-demo .cd-section{display:block;margin-bottom:1px}
+.cloak-demo h2#cloak-demo-title{font:620 21px/1.12 Geist,var(--font-family-sans,system-ui),sans-serif;text-transform:none;color:inherit;letter-spacing:-.036em;margin:0;text-wrap:balance}
+.cloak-demo .cd-top button{background:transparent;border:0;line-height:1;color:inherit;cursor:pointer;min-width:44px;height:44px;display:flex;justify-content:center;align-items:center;border-radius:24px;padding:0;box-sizing:border-box}
+.cloak-demo .cd-top .cd-audio{font:520 14px/1 Geist,var(--font-family-sans,system-ui),sans-serif;letter-spacing:-.01em;gap:6px;padding:0 13px}
+.cloak-demo .cd-audio[aria-pressed=true] .cd-off,.cloak-demo .cd-audio[aria-pressed=false] .cd-on{display:none}
+.cloak-demo .cd-top button:hover{background:var(--cd-line)}
+.cloak-demo svg{stroke-width:1.8;stroke:currentColor;fill:none;stroke-linecap:round;stroke-linejoin:round;display:inline-block;width:22px;height:22px}
+.cloak-demo .cd-close svg{width:25px;height:25px}
+.cloak-demo .cd-stage{background:#000;position:relative}
+.cloak-demo video{display:block;width:100%;cursor:pointer;aspect-ratio:16/9;object-fit:contain;margin:0;border:0;background:black;max-height:calc(96dvh - 146px)}
+.cloak-demo video:fullscreen{max-height:none;cursor:auto}
+.cloak-demo :is(button,video,input){-webkit-tap-highlight-color:transparent}
+.cloak-demo .cd-controls{display:flex;align-items:center;gap:9px;padding:0 10px;background:light-dark(#f1f1f3,#202024);color:inherit;height:48px}
+.cloak-demo .cd-controls button{display:grid;place-items:center;height:44px;width:44px;padding:0;cursor:pointer;color:inherit;background:none;border:0;flex-shrink:0}
+.cloak-demo .cd-controls svg{width:20px;height:20px}
+.cloak-demo .cd-controls button:hover{color:var(--cd-link)}
+.cloak-demo .cd-controls button[hidden],.cloak-demo .cd-running .cd-start,.cloak-demo .cd-play:not(.cd-running) .cd-pause{display:none}
+.cloak-demo .cd-time{font:510 13px/1 Geist,var(--font-family-sans,system-ui),sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:0;color:var(--cd-secondary);padding-inline-start:5px}
+.cloak-demo input.cd-timeline{height:44px;flex:1;min-width:24px;max-width:none;background:none;cursor:pointer;appearance:none;-webkit-appearance:none;border:0;padding:0;margin:0;accent-color:var(--cd-link);--track:linear-gradient(to right,var(--cd-link) var(--progress,0%),light-dark(#cdced7,#56565f) var(--progress,0%))}
+.cloak-demo .cd-timeline::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:var(--track)}
+.cloak-demo .cd-timeline::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;margin-top:-4px;border-radius:50%;background:var(--cd-link)}
+.cloak-demo .cd-timeline::-moz-range-track{height:4px;border-radius:2px;background:var(--track)}
+.cloak-demo .cd-timeline::-moz-range-thumb{border:0;width:12px;height:12px;border-radius:50%;background:var(--cd-link)}
+.cloak-demo .cd-shell{position:relative}
+
+.cloak-demo .cd-error{position:absolute;inset:0;padding:20px;background:#151517;color:#fff;text-align:center;align-content:center;pointer-events:none}
+.cloak-demo .cd-bottom{padding:17px 24px 15px}
+.cloak-demo .cd-bottom p{margin:0;font-size:clamp(15px,1.33vw,18px);line-height:1.44;letter-spacing:-.014em;text-wrap:pretty}
+.cloak-demo .cd-more{justify-content:space-between;gap:16px;margin-top:12px}
+.cloak-demo .cd-link{color:var(--cd-link);gap:5px;font-weight:540;letter-spacing:-.016em;text-decoration:none;font-size:15px;min-height:32px}
+.cloak-demo .cd-link svg{width:17px;height:17px;flex-shrink:0}
+.cloak-demo .cd-link:hover{text-decoration:underline;text-underline-offset:4px}
+.cloak-demo :focus-visible{outline:2px solid var(--cd-link);outline-offset:2px}
+@media(max-width:640px){
+  dialog.cloak-demo{border-radius:16px}
+  .cloak-demo .cd-top{padding:12px 5px 12px 14px;gap:0}
+  .cloak-demo .cd-title{gap:9px}
+  .cloak-demo .cd-title img{width:30px;height:30px;border-radius:7px}
+  .cloak-demo h2#cloak-demo-title{font-size:17px}
+  .cloak-demo .cd-section{font-size:12px}
+  .cloak-demo .cd-controls{padding:0 3px;gap:4px;height:44px}
+  .cloak-demo .cd-time{font-size:12px}
+  .cloak-demo .cd-top .cd-audio{padding:0}
+  .cloak-demo .cd-audio span{display:none}
+  .cloak-demo .cd-bottom{padding:15px 16px 12px}
+  .cloak-demo .cd-more{flex-wrap:wrap;gap:2px;margin-top:12px}
+  .cloak-demo .cd-link{min-height:40px;font-size:14px}
+}
+@media(max-height:540px) and (orientation:landscape){
+  dialog.cloak-demo{width:min(96vw,calc((97dvh - 95px)*1.7778));min-width:min(420px,92vw);max-height:98dvh;border-radius:13px}
+  .cloak-demo .cd-top{padding:0 4px 0 12px;gap:2px}
+  .cloak-demo .cd-title img{width:26px;height:26px}
+  .cloak-demo .cd-section,.cloak-demo .cd-bottom p{display:none}
+  .cloak-demo h2#cloak-demo-title{font-size:16px}
+  .cloak-demo .cd-controls{height:44px;padding-inline:4px}
+  .cloak-demo .cd-title{padding-right:46px}
+  .cloak-demo .cd-audio span,.cloak-demo .cd-tag{display:none}
+  .cloak-demo .cd-top .cd-audio{padding:0}
+  .cloak-demo .cd-bottom{padding:0;position:absolute;top:0;right:97px}
+  .cloak-demo .cd-more{margin:0}
+  .cloak-demo .cd-link{height:44px;width:44px;margin:0;justify-content:center}
+  .cloak-demo .cd-link svg{width:21px;height:21px}
+  .cloak-demo .cd-link span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .cloak-demo video{max-height:calc(97dvh - 92px)}
+}
+@media(min-height:541px) and (max-height:820px) and (min-width:641px){
+  .cloak-demo .cd-bottom{padding:12px 19px}
+  .cloak-demo .cd-top{padding:9px 12px 9px 18px}
+  .cloak-demo .cd-more{margin-top:6px}
+  .cloak-demo .cd-bottom p{font-size:15px}
+}

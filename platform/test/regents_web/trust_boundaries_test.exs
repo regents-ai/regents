@@ -60,15 +60,15 @@ defmodule RegentsWeb.TrustBoundariesTest do
   end
 
   describe "/cloak hero, scroll journey, and Docs handoff" do
-    test "leads with Local AI. / Cloud power. / Private money. and places scroll journey before blue showcase" do
+    test "leads with the centered Cloak headline and places scroll journey before blue showcase" do
       resp = call_get("/cloak", "text/html", 10)
       assert resp.status == 200
       html = resp.resp_body
 
       for required <- [
-            "Local AI.",
-            "Cloud power.",
-            "Private money.",
+            "One app for local AI,",
+            "confidential AI, and",
+            "agent-native P2P.",
             "Download for Mac",
             "Watch the intro",
             ~s(id="cloak-journey"),
@@ -126,7 +126,7 @@ defmodule RegentsWeb.TrustBoundariesTest do
       assert ref_docs_md =~ "Local Rewriter"
 
       md = Cloak.markdown()
-      assert md =~ "Local AI. Cloud power. Private money."
+      assert md =~ "One app for local AI, confidential AI, and agent-native P2P."
       assert md =~ "## Your first 5 minutes"
       assert md =~ "/docs/trust-boundaries"
     end

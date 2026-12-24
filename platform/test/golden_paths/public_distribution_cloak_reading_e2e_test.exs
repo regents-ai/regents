@@ -473,9 +473,13 @@ defmodule Regents.GoldenPaths.PublicDistributionCloakReadingE2ETest do
       cloak_html = call_endpoint(:get, "/cloak", [{"accept", "text/html"}])
       assert cloak_html.status == 200
       assert cloak_html.resp_body =~ "Regents Cloak"
-      assert cloak_html.resp_body =~ "Local AI."
-      assert cloak_html.resp_body =~ "Cloud power."
-      assert cloak_html.resp_body =~ "Private money."
+      assert cloak_html.resp_body =~ "One app for local AI,"
+      assert cloak_html.resp_body =~ "confidential AI, and"
+      assert cloak_html.resp_body =~ "agent-native P2P."
+      assert cloak_html.resp_body =~ "82 integrations for your local agent to thrive"
+      assert cloak_html.resp_body =~ "/images/cloak/films/player.js"
+      assert cloak_html.resp_body =~ "/images/cloak/intro.mp4"
+      assert cloak_html.resp_body =~ "/images/cloak/intro.en.vtt"
       assert vary_has_accept?(cloak_html.resp_headers)
 
       changelog_html = call_endpoint(:get, "/changelog/cloak", [{"accept", "text/html"}])

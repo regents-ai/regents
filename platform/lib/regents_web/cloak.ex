@@ -31,21 +31,16 @@ defmodule RegentsWeb.Cloak do
       Releases
     ]
 
-  # The heading's stacked lines and the subtitle: change their words here.
+  # The heading's phrases and the subtitle: change their words here.
   # The subtitle's opening description is also the page's description in `RegentsWeb.PublicDocuments`;
   # change it there too.
   # LOCKED COPY (Sean, 2026-12-14): Do NOT change this hero headline without explicit founder approval.
   @heading [
-    "Local AI.",
-    "Cloud power.",
-    "Private money."
+    "One app for local AI,",
+    "confidential AI, and",
+    "agent-native P2P."
   ]
   @subtitle "Cloak is a free, MIT-licensed app for Mac, Windows and Linux. Run AI locally, connect agents through Cloak Incognito, compare Antseed offers or serve models on a Mac with Darkbloom. Explore Taskmarket jobs and supported wallets. Cloud and network fees may apply."
-
-  @hero_compact [
-    {:text,
-     "Run AI on your computer. Choose what to share with a cloud model. Review work and payments before you commit."}
-  ]
 
   @pill "Regents Cloak · Free macOS, Windows & Linux app · MIT open source"
 
@@ -2363,7 +2358,6 @@ defmodule RegentsWeb.Cloak do
 
   def heading, do: @heading
   def subtitle, do: @subtitle
-  def hero_compact, do: @hero_compact
   def pill, do: @pill
   def watch_label, do: @watch_label
   def watch_time, do: @watch_time

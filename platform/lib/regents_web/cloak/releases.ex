@@ -308,6 +308,33 @@ defmodule RegentsWeb.Cloak.Releases do
     "**#{section}**\n\n#{Enum.join(projects, "\n")}"
   end
 
+  def project_columns(assigns) do
+    assigns = assign(assigns, columns: @columns, links: RegentsWeb.Cloak.integration_links())
+
+    ~H"""
+    <div :for={column <- @columns} class="release-map__column">
+      <section :for={{title, rows} <- column}>
+        <h2>{title}</h2>
+        <div class="release-map__group">
+          <div :for={row <- rows} class="release-map__row">
+            <a
+              :for={{name, image, _version, _purpose} <- row}
+              href={Map.fetch!(@links, name)}
+              class="release-map__project"
+              aria-label={name}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span><img src={~p"/images/cloak/#{String.split(image, "/")}"} alt="" /></span>
+              <span>{if name == "Visa CLI", do: "CLI", else: name}</span>
+            </a>
+          </div>
+        </div>
+      </section>
+    </div>
+    """
+  end
+
   attr :download_cta, :map, required: true
   attr :checksums, :map, required: true
   attr :platform_releases, :map, required: true
@@ -315,8 +342,6 @@ defmodule RegentsWeb.Cloak.Releases do
   def page(assigns) do
     assigns =
       assign(assigns,
-        columns: @columns,
-        links: RegentsWeb.Cloak.integration_links(),
         heading: @heading,
         intro: @intro,
         story: @story
@@ -337,26 +362,7 @@ defmodule RegentsWeb.Cloak.Releases do
             platform_releases={@platform_releases}
           />
         </div>
-        <div :for={column <- @columns} class="release-map__column">
-          <section :for={{title, rows} <- column}>
-            <h2>{title}</h2>
-            <div class="release-map__group">
-              <div :for={row <- rows} class="release-map__row">
-                <a
-                  :for={{name, image, _version, _purpose} <- row}
-                  href={Map.fetch!(@links, name)}
-                  class="release-map__project"
-                  aria-label={name}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <span><img src={~p"/images/cloak/#{String.split(image, "/")}"} alt="" /></span>
-                  <span>{if name == "Visa CLI", do: "CLI", else: name}</span>
-                </a>
-              </div>
-            </div>
-          </section>
-        </div>
+        <.project_columns />
       </section>
       <article id="cloak-release" tabindex="-1">
         {PublicDocuments.html(@heading)}
