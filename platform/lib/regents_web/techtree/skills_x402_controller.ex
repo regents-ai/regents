@@ -3260,7 +3260,8 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
        |> Map.put(:case_format, "paired_contrast")}
     else
       false ->
-        {:unprocessable, :materials_too_large, "The generated Adoption Gate archive is over 5 MB.",
+        {:unprocessable, :materials_too_large,
+         "The generated Adoption Gate archive is over 5 MB.",
          "Trim current_skill_md, proposed_skill_md, cases, or references so the archive stays under 5 MiB."}
 
       {:unprocessable, _code, _msg, _hint} = err ->
@@ -3297,8 +3298,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
 
   defp check_distinct_gate_skills(current_md, proposed_md) do
     if String.trim(current_md) == String.trim(proposed_md) do
-      {:unprocessable, :identical_skills,
-       "proposed_skill_md is identical to current_skill_md.",
+      {:unprocessable, :identical_skills, "proposed_skill_md is identical to current_skill_md.",
        "Edit proposed_skill_md so the Adoption Gate has a real candidate diff to test against your baseline."}
     else
       :ok
@@ -3783,7 +3783,9 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
         material[:env_mode] || "adoption_gate"
 
       adoption_gate_requested?(params) ->
-        AdoptionGate.env_mode_for_tier(params["gate_tier"] || params["tier"] || params["env_mode"])
+        AdoptionGate.env_mode_for_tier(
+          params["gate_tier"] || params["tier"] || params["env_mode"]
+        )
 
       synthesize_env_requested?(params) or material[:env_mode] == "synthesized_skill2env" ->
         "synthesized_skill2env"

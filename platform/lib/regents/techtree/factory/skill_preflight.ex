@@ -53,7 +53,8 @@ defmodule Regents.Techtree.Factory.SkillPreflight do
 
     %{
       skill_mode: skill_mode_for(env_mode),
-      target_harness: field(opts, :target_harness) || reported(progress, saved, "target_harness", nil),
+      target_harness:
+        field(opts, :target_harness) || reported(progress, saved, "target_harness", nil),
       intervene_count: field(opts, :intervene_count) || 0,
       back_off_count: field(opts, :back_off_count) || 0,
       case_count: count,

@@ -40,6 +40,7 @@ defmodule RegentsWeb.Techtree.HomeLive do
     InstantSkillsStudio,
     UpliftProcess
   }
+
   alias RegentsWeb.Techtree.TrainCopy, as: Copy
 
   @demos_page_size 12

@@ -532,7 +532,9 @@ defmodule RegentsWeb.Techtree.ServiceLive do
     end
   end
 
-  defp extract_instant_skill_material(%{assigns: %{instant_studio_mode: "adoption_gate"}} = socket) do
+  defp extract_instant_skill_material(
+         %{assigns: %{instant_studio_mode: "adoption_gate"}} = socket
+       ) do
     curr = String.trim(socket.assigns.instant_current_skill_md || "")
     prop = String.trim(socket.assigns.instant_proposed_skill_md || "")
     raw_cases = String.trim(socket.assigns.instant_gate_cases_json || "")
@@ -640,8 +642,11 @@ defmodule RegentsWeb.Techtree.ServiceLive do
          repo_url: nil
        }}
     else
-      {:error, msg} when is_binary(msg) -> {:error, msg}
-      _ -> {:error, "Could not validate your Adoption Gate bundle. Check the fields and try again."}
+      {:error, msg} when is_binary(msg) ->
+        {:error, msg}
+
+      _ ->
+        {:error, "Could not validate your Adoption Gate bundle. Check the fields and try again."}
     end
   end
 
@@ -692,7 +697,9 @@ defmodule RegentsWeb.Techtree.ServiceLive do
        when is_binary(prompt) and is_binary(answer) and is_binary(wrong) do
     with :ok <- check_instant_secrets(prompt),
          {:ok, kind} <- AdoptionGate.normalize_case_kind(item["kind"]) do
-      body = maybe_put_case_kind(%{"prompt" => prompt, "answer" => answer, "wrong" => wrong}, kind)
+      body =
+        maybe_put_case_kind(%{"prompt" => prompt, "answer" => answer, "wrong" => wrong}, kind)
+
       {:ok, {gate_case_path(idx), Jason.encode!(body)}}
     end
   end

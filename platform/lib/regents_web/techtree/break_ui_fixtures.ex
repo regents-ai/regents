@@ -173,7 +173,10 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
   @doc "Dev-only `/break-ui` fixtures for `/techtree` (`MarketingProductLive`)."
   @spec marketing_techtree_assigns(:worst | :empty | :one | :huge) :: map()
   def marketing_techtree_assigns(:empty), do: %{adoption_gate_cards: []}
-  def marketing_techtree_assigns(:one), do: %{adoption_gate_cards: [build_adoption_gate_card(:one, 1)]}
+
+  def marketing_techtree_assigns(:one),
+    do: %{adoption_gate_cards: [build_adoption_gate_card(:one, 1)]}
+
   def marketing_techtree_assigns(:worst), do: %{adoption_gate_cards: worst_adoption_gate_cards()}
 
   def marketing_techtree_assigns(:huge) do
@@ -268,7 +271,8 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
             note: "Not tested yet"
           }
         ],
-        runnable_check: "regents uplift verify --comparison #{cat.german_compound} --url #{cat.long_url}",
+        runnable_check:
+          "regents uplift verify --comparison #{cat.german_compound} --url #{cat.long_url}",
         dry_run_curl:
           "curl -i -X POST #{cat.long_url} -H 'content-type: application/json' -d '{\"mode\":\"adoption_gate\",\"target_model\":\"gemini-4-neon\"}'"
       },
@@ -279,7 +283,9 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
   defp build_adoption_gate_card(mode, idx) do
     verdict = Enum.at(AdoptionGate.valid_verdicts(), rem(idx - 1, 4))
     meta = AdoptionGate.verdict_meta(verdict)
-    snippet = if verdict == "graduate_to_environment_check", do: "pytest tests/guard_check.py", else: nil
+
+    snippet =
+      if verdict == "graduate_to_environment_check", do: "pytest tests/guard_check.py", else: nil
 
     %{
       id: "#{mode}-gate-#{idx}",
@@ -344,7 +350,12 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
         }
       },
       matrix: [
-        %{model: "Gemini 4 Neon", harness: "claude-code", status: "passed", note: "60.0% -> 85.0%"},
+        %{
+          model: "Gemini 4 Neon",
+          harness: "claude-code",
+          status: "passed",
+          note: "60.0% -> 85.0%"
+        },
         %{model: "Claude Opus 5.5", harness: "codex", status: "untested", note: "Not tested yet"}
       ],
       runnable_check: "regents uplift verify --bundle gate-#{idx}.tar.gz",
@@ -3267,7 +3278,9 @@ defmodule RegentsWeb.Techtree.BreakUiFixtures do
 
       service.id == :skills ->
         curr = "# #{cat.german_compound}\n#{cat.long_paragraph}\n#{cat.xss_literal}"
-        prop = "# #{cat.rtl_name} / #{cat.cjk_name}\n#{cat.long_paragraph}\n- Added rule: #{cat.long_url}"
+
+        prop =
+          "# #{cat.rtl_name} / #{cat.cjk_name}\n#{cat.long_paragraph}\n- Added rule: #{cat.long_url}"
 
         Map.merge(base, %{
           instant_studio_mode: "adoption_gate",

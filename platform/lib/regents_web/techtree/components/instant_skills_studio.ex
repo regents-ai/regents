@@ -118,8 +118,11 @@ defmodule RegentsWeb.Techtree.Components.InstantSkillsStudio do
           </h2>
           <p class="tt-studio__lead">
             <%= if @gate_mode? do %>
-              Compare <code>current_skill_md</code> against <code>proposed_skill_md</code> on paired
-              <code>intervene</code> vs <code>back_off</code> cases for your exact model and harness.
+              Compare <code>current_skill_md</code>
+              against <code>proposed_skill_md</code>
+              on paired <code>intervene</code>
+              vs <code>back_off</code>
+              cases for your exact model and harness.
               Returns one honest <code>adoption_gate_v1</code> verdict, worst-case regression beside
               average gain, and a one-command rollback.
             <% else %>
@@ -506,15 +509,22 @@ defmodule RegentsWeb.Techtree.Components.InstantSkillsStudio do
                 <ul class="tt-studio__probes">
                   <li class="tt-studio__probe">
                     <strong>One of four honest verdicts</strong>
-                    <p>Adopt Skill Patch · Keep Current Skill · Graduate to Environment Check · Inconclusive.</p>
+                    <p>
+                      Adopt Skill Patch · Keep Current Skill · Graduate to Environment Check · Inconclusive.
+                    </p>
                   </li>
                   <li class="tt-studio__probe">
                     <strong>Worst-case regression beside average gain</strong>
-                    <p>Calls out any existing case broken or healthy job killed alongside unattended verified jobs, human rescue minutes, and workflow cost.</p>
+                    <p>
+                      Calls out any existing case broken or healthy job killed alongside unattended verified jobs, human rescue minutes, and workflow cost.
+                    </p>
                   </li>
                   <li class="tt-studio__probe">
                     <strong>One-command rollback &amp; decision record</strong>
-                    <p>Reverts directly to <code>current_skill_md</code> and documents the limiting assumption and reopen trigger.</p>
+                    <p>
+                      Reverts directly to <code>current_skill_md</code>
+                      and documents the limiting assumption and reopen trigger.
+                    </p>
                   </li>
                 </ul>
               </div>

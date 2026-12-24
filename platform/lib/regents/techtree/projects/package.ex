@@ -218,7 +218,14 @@ defmodule Regents.Techtree.Projects.Package do
     trace_files = inspect_trace_files(sorted_files, root)
 
     gate_meta =
-      resolve_intake_gate_meta(allow_gate?, gate_request, proposed_skill_md, cases, allow_synth?, env_request)
+      resolve_intake_gate_meta(
+        allow_gate?,
+        gate_request,
+        proposed_skill_md,
+        cases,
+        allow_synth?,
+        env_request
+      )
 
     %{
       sha256: sha256(bytes),
@@ -247,7 +254,14 @@ defmodule Regents.Techtree.Projects.Package do
     }
   end
 
-  defp resolve_intake_gate_meta(allow_gate?, gate_request, proposed_skill_md, cases, allow_synth?, env_request) do
+  defp resolve_intake_gate_meta(
+         allow_gate?,
+         gate_request,
+         proposed_skill_md,
+         cases,
+         allow_synth?,
+         env_request
+       ) do
     if adoption_gate_archive?(allow_gate?, gate_request, proposed_skill_md) do
       gate_tier = normalize_intake_tier(gate_request)
 
@@ -259,7 +273,8 @@ defmodule Regents.Techtree.Projects.Package do
       }
     else
       synth_declared? =
-        allow_synth? or (is_map(env_request) and env_request["env_mode"] == "synthesized_skill2env")
+        allow_synth? or
+          (is_map(env_request) and env_request["env_mode"] == "synthesized_skill2env")
 
       %{
         skill_mode: "uplift",
