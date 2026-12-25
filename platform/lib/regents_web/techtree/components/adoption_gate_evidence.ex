@@ -57,6 +57,9 @@ defmodule RegentsWeb.Techtree.Components.AdoptionGateEvidence do
         </h2>
         <p class={[@surface == :marketing && "shead__lede", @surface == :app && "tt-ev-lede"]}>
           {@lede}
+          <a href="/techtree/audit" class="tt-ev-card__link">
+            Browse the full 16-Skill × 3-tier skills.sh Adoption Audit →
+          </a>
         </p>
       </header>
 

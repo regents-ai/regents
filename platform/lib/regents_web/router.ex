@@ -968,6 +968,7 @@ defmodule RegentsWeb.Router do
     get "/publications/:bundle_digest", PublicationController, :show
     get "/publications/:bundle_digest/bundle", PublicationController, :bundle
     get "/publication-keys/:key_id", PublicationKeyController, :show
+    get "/skills/audit", SkillsAuditController, :index
     get "/skills/uplift", SkillsX402Controller, :discovery
     options "/skills/uplift", SkillsX402Controller, :preflight
     options "/skills/check", SkillsX402Controller, :preflight
@@ -1553,6 +1554,7 @@ defmodule RegentsWeb.Router do
 
     RegentsWeb.Techtree.live_session :techtree do
       live "/app", HomeLive
+      live "/audit", SkillsAuditLive
       live "/architecture", ArchitectureLive
       live "/environments", EnvironmentsLive
       live "/environments/:id", EnvironmentShowLive
@@ -1612,6 +1614,8 @@ defmodule RegentsWeb.Router do
 
   scope "/techtree", RegentsWeb.Techtree do
     get "/agents.md", AgentsController, :show
+    get "/audit.md", SkillsAuditController, :markdown
+    get "/audit.json", SkillsAuditController, :json_snapshot
     get "/skill.md", PublicPagesController, :skill_guide
     get "/agents/:agent/skill.md", PublicPagesController, :agent_skill_guide
     match :*, "/oauth/*rest", PublicPagesController, :redirect_oauth

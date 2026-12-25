@@ -597,3 +597,31 @@
 .tt-studio__textarea--compact {
   min-height: 150px;
 }
+
+.tt-ev-filters {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-3) 0;
+}
+
+.tt-ev-filter-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.tt-ev-search input {
+  width: min(100%, 28rem);
+  padding: 0.55rem 0.8rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-fg);
+  font-family: var(--font-family-ui);
+  font-size: 0.9rem;
+}
+
+.tt-ev-tiers {
+  display: grid;
+  gap: var(--space-2);
+}

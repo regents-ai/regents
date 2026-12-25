@@ -97,6 +97,10 @@ defmodule RegentsWeb.Techtree.Layouts do
   def description("/techtree/results"),
     do: "Browse published Results: the same agent on the same tasks, with and without a Skill."
 
+  def description("/techtree/audit"),
+    do:
+      "Public 3-tier Adoption Gate audit of popular skills.sh Skills across Frontier, Cloak, and Mobile models."
+
   def description("/techtree/results/" <> _digest),
     do: "Inspect one published Techtree Result and its task-level evidence."
 
