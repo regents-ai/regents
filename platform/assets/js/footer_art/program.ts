@@ -1,6 +1,11 @@
 import {common} from "./shaders"
 
-export function program(gl: WebGL2RenderingContext, vertex: string, fragment: string) {
+export function program(
+  gl: WebGL2RenderingContext,
+  vertex: string,
+  fragment: string,
+  feedback?: string[],
+) {
   const handle = gl.createProgram()
   const attach = (kind: number, source: string) => {
     const shader = gl.createShader(kind)!
@@ -11,6 +16,7 @@ export function program(gl: WebGL2RenderingContext, vertex: string, fragment: st
   }
   attach(gl.VERTEX_SHADER, vertex)
   attach(gl.FRAGMENT_SHADER, fragment)
+  if (feedback) gl.transformFeedbackVaryings(handle, feedback, gl.INTERLEAVED_ATTRIBS)
   gl.linkProgram(handle)
   if (!gl.getProgramParameter(handle, gl.LINK_STATUS)) {
     const message = gl.getProgramInfoLog(handle)
@@ -22,6 +28,7 @@ export function program(gl: WebGL2RenderingContext, vertex: string, fragment: st
   const light = gl.getUniformLocation(handle, "light")
   const narrow = gl.getUniformLocation(handle, "mobile")
   return {
+    handle,
     use(time: number, small: boolean, lightMode = false) {
       gl.useProgram(handle)
       gl.uniform1f(stamp, time)

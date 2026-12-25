@@ -97,7 +97,7 @@ export async function loadArt(
   if (!gl || gl.isContextLost()) throw new Error("WebGL unavailable")
   const atlas = await lettering(isCloak)
   const background = program(gl, triangle, isCloak ? cloak : regents)
-  const cubes = isCloak ? setupCubes(gl) : null
+  const cubes = isCloak ? setupCubes(gl, canvas) : null
   const texture = gl.createTexture()
   gl.activeTexture(gl.TEXTURE0)
   gl.bindTexture(gl.TEXTURE_2D, texture)
@@ -120,7 +120,7 @@ export async function loadArt(
     step() {
       const now = performance.now()
       const paused = root.hasAttribute("data-paused")
-      if (!paused) time = (time + Math.min(0.1, (now - previous) * 0.001)) % period
+      if (!paused) time += Math.min(0.1, (now - previous) * 0.001)
       previous = now
       return !paused
     },
@@ -129,9 +129,11 @@ export async function loadArt(
       gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight)
       gl.disable(gl.DEPTH_TEST)
       gl.bindVertexArray(null)
-      background.use(time, small, this.theme === "light")
+      // A throw can cross the loop boundary. Only the choreography wraps.
+      const phase = time % period
+      background.use(phase, small, this.theme === "light")
       gl.drawArrays(gl.TRIANGLES, 0, 3)
-      cubes?.draw(time, small)
+      cubes?.draw(phase, small, time)
     },
     async settled() {
       if (gl.getError() !== gl.NO_ERROR || gl.isContextLost())

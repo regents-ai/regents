@@ -445,6 +445,11 @@ layout(location=3) in vec4 die;
 layout(location=4) in vec4 sky;
 layout(location=5) in vec4 links;
 layout(location=6) in vec4 vault;
+layout(location=7) in vec4 launch;
+layout(location=8) in vec4 kick;
+out vec4 nextLaunch,nextKick;
+uniform float elapsed,force;
+uniform vec4 stroke;
 out vec3 q,N,P;
 flat out vec4 material;
 vec4 pose(int i){
@@ -514,13 +519,54 @@ void main(){
  float depthB=next==0?3.32:next==1?2.74:next==4&&b.w>.022?3.62:1.12;
  offset.z*=mix(mix(depthA,depthB,u),1.,f);
  vec3 tumble=vec3(3.4*seed,4.*s,-2.1+seed*4.)*f;
- vec3 world=turn(center+turn(offset,tumble),rig);
+ float scale=(mobile?size.x*.71:size.y*.932)*(1.-.132*sq(sin(PI*smoothstep(1.77,2.96,local))));
+ vec2 at=mobile?vec2(.5,.611):vec2(.724,.515);
+ vec3 target=turn(center,rig);
+ vec3 pos=target;
+ float age=elapsed-launch.w;
+ if(age<1. && kick.z>0.){
+   // A click ripples outward. The ripple and the small rebound both fit in one second.
+   float life=sat((age-kick.w)/(1.-kick.w));
+   float fly=1.-pow(1.-sat(life*3.6),3.);
+   float pull=1.-smoothstep(.19,.84,life)-.092*bell(life-.835,.084)*(1.-smoothstep(.86,1.,life));
+   vec3 peak=mix(target,launch.xyz,.48*smoothstep(.025,.21,length(kick.xyz)))+kick.xyz;
+   pos=mix(target,mix(launch.xyz,peak,fly),pull);
+   // Ease a throw into the space left around the sculpture, clear of the type.
+   vec2 bounds=(mobile?vec2(.5,.31):vec2(.276,.485))*size/scale;
+   vec2 deltaXY=pos.xy-target.xy;
+   vec2 room=max(vec2(0.),bounds*(1.-pos.z/3.2)-.06-sign(deltaXY)*target.xy);
+   vec2 excess=max(vec2(0.),abs(deltaXY)-.62*room);
+   pos.xy-=sign(deltaXY)*excess*excess/(excess+.38*room+.0001);
+   vec3 delta=pos-target;
+   tumble+=vec3(-delta.y,delta.x,delta.z*(2.*seed-1.))*9.;
+ }
+ nextLaunch=launch;
+ nextKick=kick;
+ if(force!=0.){
+   // Hit test the projected block against the whole swipe, including between frames.
+   vec2 ray=pos.xy*3.2/(3.2-pos.z);
+   vec2 segment=(stroke.zw-stroke.xy)*size/scale;
+   vec2 d=ray-(stroke.xy-at)*size/scale;
+   d-=segment*sat(dot(d,segment)/max(dot(segment,segment),.000001));
+   bool burst=force<0.;
+   float r=length(d);
+   float radius=burst?.292:.106+.043*force;
+   float weight=1.-smoothstep(.12*radius,radius,r);
+   // Let the block clear the pointer before a continuous stroke can hit it again.
+   if(weight>0. && (burst || kick.z==0. || age>.085)){
+     vec2 radial=r>.001?d/r:vec2(cos(seed*TAU),sin(seed*TAU));
+     vec2 push=segment/max(length(segment),.0001);
+     vec2 aim=burst?radial:mix(radial,push,.72*force);
+     float power=weight*(burst?.195:.036+.158*force)*(.79+.39*s);
+     nextLaunch=vec4(pos,elapsed);
+     nextKick=vec4(power*vec3(aim,.45+seed*.69),burst?.42*r:0.);
+   }
+ }
+ vec3 world=pos+turn(turn(offset,tumble),rig);
  N=turn(turn(normal,tumble),rig);
  P=world;q=point;
  float m=mix(pattern(id,a,k),pattern(next,b,k),u);
  material=vec4(m,seed,float(id),u);
- float scale=(mobile?size.x*.71:size.y*.932)*(1.-.132*sq(sin(PI*smoothstep(1.77,2.96,local))));
- vec2 at=mobile?vec2(.5,.611):vec2(.724,.515);
  vec2 screen=at+world.xy*(scale/size)*3.2/(3.2-world.z);
  gl_Position=vec4(2.*screen-1.,-world.z,1.);
 }
