@@ -1,0 +1,123 @@
+{
+  "schema_version": "techtree.regents_dogfood_audit.v1",
+  "generated_at": "2026-12-25T09:30:00Z",
+  "skills_audited": 3,
+  "total_tier_verdict_cells": 3,
+  "extrapolation_policy": "tested_pair_only_do_not_extrapolate",
+  "verdict_counts": {
+    "adopt_skill_patch": 2,
+    "keep_current_skill": 0,
+    "graduate_to_environment_check": 1,
+    "inconclusive": 0
+  },
+  "skills": [
+    {
+      "slug": "regents-dogfood-techtree",
+      "source": "regents_dogfood",
+      "skills_sh_id": "regents-ai/techtree/techtree",
+      "url": "https://regents.sh/techtree/skill.md",
+      "category": "Regents Product Skill",
+      "domain": "Techtree 3-Rail Payments & Adoption Gate",
+      "installs": 0,
+      "orig_chars": 6739,
+      "frozen_tasks": 8,
+      "frozen_final_sha256": "sha256:6debf0940e73bc6990ad7d034f9e66a70ff135eb3c7cbc5890ee43876c0ff1e1",
+      "frozen_final_sha256_intact": true,
+      "skill_diet": {
+        "rules_total": 12,
+        "rules_graduated_to_code": 2,
+        "rules_pruned": 3,
+        "token_reduction_pct": 17.7,
+        "guard_ids": ["openapi_x_payment_info", "public_copy_linter"]
+      },
+      "tiers": {
+        "small_model": {
+          "model_tier": "small_model",
+          "target_model": "nemotron-3-nano:4b",
+          "target_effort": "high",
+          "target_harness": "regents-dogfood-local-v1",
+          "label": "Small · Nemotron-3-Nano 4B (low + high)",
+          "variant_id": "techtree_Nemotron_3_Nano_4B_high",
+          "verdict": "adopt_skill_patch",
+          "baseline_pct": 62.5,
+          "candidate_pct": 100.0,
+          "mean_gain_pp": 37.5,
+          "worst_case_regression_pp": 0.0,
+          "bottom_line": "17.7% shorter SKILL.md (940 -> 774 words) gained +25.0 pp at low effort (62.5% -> 87.5%) and +37.5 pp at high effort (62.5% -> 100.0%) on frozen OpenAPI/payment/verdict checks with 0 over-triggering regressions."
+        }
+      }
+    },
+    {
+      "slug": "regents-dogfood-cloak-pre-watchdog-checklist",
+      "source": "regents_dogfood",
+      "skills_sh_id": "regents-ai/cloak/cloak-pre-watchdog-checklist",
+      "url": "https://regents.sh/cloak",
+      "category": "Regents Engineering Skill",
+      "domain": "Cloak Static Guards & Release Hygiene",
+      "installs": 0,
+      "orig_chars": 3005,
+      "frozen_tasks": 8,
+      "frozen_final_sha256": "sha256:9d8436c9f09d0d17c3a7e151b7e185ad391e508d0876a9c979a0acaae3c23e3f",
+      "frozen_final_sha256_intact": true,
+      "skill_diet": {
+        "rules_total": 12,
+        "rules_graduated_to_code": 6,
+        "rules_pruned": 0,
+        "token_reduction_pct": 0.0,
+        "guard_ids": ["check_cloak_guards_diff", "prepush_fast"]
+      },
+      "tiers": {
+        "small_model": {
+          "model_tier": "small_model",
+          "target_model": "nemotron-3-nano:4b",
+          "target_effort": "low",
+          "target_harness": "regents-dogfood-local-v1",
+          "label": "Small · Nemotron-3-Nano 4B (low + high)",
+          "variant_id": "cloak-pre-watchdog-checklist_Nemotron_3_Nano_4B_low",
+          "verdict": "adopt_skill_patch",
+          "baseline_pct": 50.0,
+          "candidate_pct": 75.0,
+          "mean_gain_pp": 25.0,
+          "worst_case_regression_pp": 0.0,
+          "bottom_line": "Backed by 12 live check_cloak_guards.py diff fixtures: gained +25.0 pp at low effort (50.0% -> 75.0%) and +12.5 pp at high effort (87.5% -> 100.0%) with 0 regressions after syncing pre-0.12.0 clippy scope and descriptor-count checks."
+        }
+      }
+    },
+    {
+      "slug": "regents-dogfood-payment-terms",
+      "source": "regents_dogfood",
+      "skills_sh_id": "regents-ai/techtree/payment-terms",
+      "url": "https://regents.sh/techtree/services/evals",
+      "category": "Regents Verifiers 0.4.1 Eval",
+      "domain": "x402 v2 Base USDC Payment Requirements",
+      "installs": 0,
+      "orig_chars": 2039,
+      "frozen_tasks": 64,
+      "frozen_final_sha256": "sha256:8bd8757f61607699ba51555cdfde4a7429f8c21771ae577415ed549ba0cc0bec",
+      "frozen_final_sha256_intact": true,
+      "skill_diet": {
+        "rules_total": 12,
+        "rules_graduated_to_code": 1,
+        "rules_pruned": 0,
+        "token_reduction_pct": 0.0,
+        "guard_ids": ["micro_usdc_decimal_helper"]
+      },
+      "tiers": {
+        "small_model": {
+          "model_tier": "small_model",
+          "target_model": "nemotron-3-nano:4b",
+          "target_effort": "low",
+          "target_harness": "verifiers-0.4.1",
+          "label": "Small · Nemotron-3-Nano 4B (low, 64 unseen seed=1 tasks)",
+          "variant_id": "payment-terms_Nemotron_3_Nano_4B_low",
+          "verdict": "graduate_to_environment_check",
+          "baseline_pct": 37.5,
+          "candidate_pct": 43.8,
+          "mean_gain_pp": 6.2,
+          "worst_case_regression_pp": -8.3,
+          "bottom_line": "Confirmatory 64-task unseen seed=1 split (0 overlap with seed=0): extra 6-decimal prose nudged exact solves +6.2 pp (10 improved) but regressed 6 previously solved tasks (-8.3 pp worst field delta). Graduate 6-decimal micro-USDC scaling into a deterministic tool/guard instead of adding Skill prose."
+        }
+      }
+    }
+  ]
+}

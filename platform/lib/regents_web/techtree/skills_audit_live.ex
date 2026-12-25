@@ -17,11 +17,17 @@ defmodule RegentsWeb.Techtree.SkillsAuditLive do
   alias Regents.Techtree.SkillsAudit
   alias RegentsWeb.Techtree.Layouts
 
+  @sources [
+    %{id: "all", label: "All Audited"},
+    %{id: "regents_dogfood", label: "Regents Dogfood"},
+    %{id: "skills_sh", label: "skills.sh (16)"}
+  ]
+
   @tiers [
-    %{id: "all", label: "All 3 Tiers (48 cells)"},
-    %{id: "frontier", label: "Frontier · Opus 5.5 (high)"},
-    %{id: "mid_level", label: "Mid-Level / Cloak · Qwen4-35B (med)"},
-    %{id: "small_model", label: "Small / Mobile · Inkling-2-Mini (low)"}
+    %{id: "all", label: "All 3 Tiers"},
+    %{id: "frontier", label: "Frontier"},
+    %{id: "mid_level", label: "Mid-Level / Cloak"},
+    %{id: "small_model", label: "Small / Mobile"}
   ]
 
   @verdicts [
@@ -34,41 +40,63 @@ defmodule RegentsWeb.Techtree.SkillsAuditLive do
   @impl true
   def mount(_params, _session, socket) do
     snap = SkillsAudit.snapshot()
+    dogfood = SkillsAudit.dogfood_snapshot()
+    all = SkillsAudit.all_skills()
 
     {:ok,
      assign(socket,
-       page_title: "skills.sh 3-Tier Adoption Gate Audit · Techtree",
+       page_title: "skills.sh & Regents Dogfood Adoption Gate Audit · Techtree",
        snapshot: snap,
+       dogfood_snapshot: dogfood,
+       all_skills: all,
+       source: "all",
        tier: "all",
        verdict: "all",
        query: "",
+       sources: @sources,
        tiers: @tiers,
        verdicts: @verdicts,
-       skills: snap["skills"] || []
+       skills: all
      )}
   end
 
   @impl true
   def handle_params(params, _uri, socket) do
+    source = SkillsAudit.normalize_source(params["source"])
     tier = SkillsAudit.normalize_tier(params["tier"])
     verdict = SkillsAudit.normalize_verdict(params["verdict"])
     q = params |> Map.get("q", "") |> to_string() |> String.trim()
 
     filtered =
       SkillsAudit.filter_skills(
-        socket.assigns.snapshot["skills"] || [],
-        %{"tier" => tier, "verdict" => verdict, "q" => q}
+        socket.assigns.all_skills,
+        %{"source" => source, "tier" => tier, "verdict" => verdict, "q" => q}
       )
 
-    {:noreply, assign(socket, tier: tier, verdict: verdict, query: q, skills: filtered)}
+    {:noreply,
+     assign(socket, source: source, tier: tier, verdict: verdict, query: q, skills: filtered)}
   end
 
   @impl true
+  def handle_event("select_source", %{"source" => source}, socket) do
+    {:noreply,
+     push_patch(socket,
+       to:
+         filter_path(
+           SkillsAudit.normalize_source(source),
+           socket.assigns.tier,
+           socket.assigns.verdict,
+           socket.assigns.query
+         )
+     )}
+  end
+
   def handle_event("select_tier", %{"tier" => tier}, socket) do
     {:noreply,
      push_patch(socket,
        to:
          filter_path(
+           socket.assigns.source,
            SkillsAudit.normalize_tier(tier),
            socket.assigns.verdict,
            socket.assigns.query
@@ -81,6 +109,7 @@ defmodule RegentsWeb.Techtree.SkillsAuditLive do
      push_patch(socket,
        to:
          filter_path(
+           socket.assigns.source,
            socket.assigns.tier,
            SkillsAudit.normalize_verdict(verdict),
            socket.assigns.query
@@ -91,15 +120,22 @@ defmodule RegentsWeb.Techtree.SkillsAuditLive do
   def handle_event("search", %{"q" => q}, socket) when is_binary(q) do
     {:noreply,
      push_patch(socket,
-       to: filter_path(socket.assigns.tier, socket.assigns.verdict, String.trim(q))
+       to:
+         filter_path(
+           socket.assigns.source,
+           socket.assigns.tier,
+           socket.assigns.verdict,
+           String.trim(q)
+         )
      )}
   end
 
   def handle_event(_event, _params, socket), do: {:noreply, socket}
 
-  defp filter_path(tier, verdict, q) do
+  defp filter_path(source, tier, verdict, q) do
     params =
       %{}
+      |> maybe_put("source", source, "all")
       |> maybe_put("tier", tier, "all")
       |> maybe_put("verdict", verdict, "all")
       |> maybe_put("q", q, "")
@@ -217,6 +253,22 @@ defmodule RegentsWeb.Techtree.SkillsAuditLive do
         <div class="tt-ev-filters" role="region" aria-label="Filter audited Skills">
           <div class="tt-ev-filter-group">
             <button
+              :for={s <- @sources}
+              type="button"
+              id={"audit-source-#{s.id}"}
+              class={[
+                "rg-button",
+                if(@source == s.id, do: "rg-button--primary", else: "rg-button--secondary")
+              ]}
+              phx-click="select_source"
+              phx-value-source={s.id}
+            >
+              {s.label}
+            </button>
+          </div>
+
+          <div class="tt-ev-filter-group">
+            <button
               :for={t <- @tiers}
               type="button"
               id={"audit-tier-#{t.id}"}
@@ -269,7 +321,15 @@ defmodule RegentsWeb.Techtree.SkillsAuditLive do
             <header class="tt-ev-card__head">
               <div class="tt-ev-card__identity">
                 <p class="tt-ev-card__maker">
-                  {skill["domain"]} · {format_int(skill["installs"])} installs · {skill["orig_chars"]} chars
+                  <%= if skill["source"] == "regents_dogfood" do %>
+                    Regents Dogfood · {skill["domain"]} · {skill["frozen_tasks"] || 0} frozen tasks · {skill[
+                      "orig_chars"
+                    ]} chars
+                  <% else %>
+                    {skill["domain"]} · {format_int(skill["installs"])} installs · {skill[
+                      "orig_chars"
+                    ]} chars
+                  <% end %>
                 </p>
                 <h2 class="tt-ev-card__name">
                   <a
@@ -300,7 +360,7 @@ defmodule RegentsWeb.Techtree.SkillsAuditLive do
                 <% cell = get_in(skill, ["tiers", tkey]) %>
                 <% meta = AdoptionGate.verdict_meta(cell["verdict"]) %>
                 <p class="tt-ev-bottom-line__headline">
-                  <strong>{tier_short_label(tkey)}:</strong>
+                  <strong>{cell["label"] || tier_short_label(tkey)}:</strong>
                   <span class="tt-ev-verdict" data-tone={meta.tone}>
                     {meta.short_label}
                   </span>

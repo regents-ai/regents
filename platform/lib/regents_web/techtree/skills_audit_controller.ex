@@ -18,12 +18,15 @@ defmodule RegentsWeb.Techtree.SkillsAuditController do
 
   def index(conn, params) do
     snap = SkillsAudit.snapshot()
+    dogfood = SkillsAudit.dogfood_snapshot()
+    source = SkillsAudit.normalize_source(params["source"])
     tier = SkillsAudit.normalize_tier(params["tier"])
     verdict = SkillsAudit.normalize_verdict(params["verdict"])
     q = params |> Map.get("q", "") |> to_string() |> String.trim()
 
     filtered =
-      SkillsAudit.filter_skills(snap["skills"] || [], %{
+      SkillsAudit.filter_skills(SkillsAudit.all_skills(), %{
+        "source" => source,
         "tier" => tier,
         "verdict" => verdict,
         "q" => q
@@ -38,11 +41,18 @@ defmodule RegentsWeb.Techtree.SkillsAuditController do
       skills_audited: snap["skills_audited"],
       total_tier_verdict_cells: snap["total_tier_verdict_cells"],
       cumulative_skills_sh_installs: snap["cumulative_skills_sh_installs"],
+      regents_dogfood: %{
+        schema_version: dogfood["schema_version"],
+        generated_at: dogfood["generated_at"],
+        skills_audited: dogfood["skills_audited"],
+        total_tier_verdict_cells: dogfood["total_tier_verdict_cells"],
+        verdict_counts: dogfood["verdict_counts"]
+      },
       extrapolation_policy: snap["extrapolation_policy"],
       verdict_counts: snap["verdict_counts"],
       tier_verdict_counts: snap["tier_verdict_counts"],
       key_findings: snap["key_findings"],
-      filters: %{tier: tier, verdict: verdict, q: q},
+      filters: %{source: source, tier: tier, verdict: verdict, q: q},
       matched_count: length(filtered),
       adoption_gate_endpoint: url(~p"/api/v1/techtree/skills/check"),
       skills: filtered
