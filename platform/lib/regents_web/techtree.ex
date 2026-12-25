@@ -77,6 +77,8 @@ defmodule RegentsWeb.Techtree do
       ServiceLive,
       ShareCardController,
       SkillCheckLive,
+      SkillsAuditController,
+      SkillsAuditLive,
       SkillsX402Controller,
       StripeWebhookController,
       Supervisor,

@@ -95,6 +95,7 @@ defmodule Regents.Techtree do
       Release.StarterSkill,
       SkillCheck,
       SkillCheck.Result,
+      SkillsAudit,
       Supervisor,
       Train.CaseMap,
       Train.Comparisons,
