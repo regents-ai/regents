@@ -142,6 +142,7 @@ defmodule RegentsWeb.ProductAgentDocsController do
     - A connected app can make its own network requests. Inspect its model route, fallback provider and context permissions separately. #{origin}/docs/cloak/apps.md
     - Check who can see the request, retention terms and what the receipt verifies. An interrupted response may still be billed. #{origin}/docs/cloak/cloud.md
     - Inspect the brief, acceptance test, deadline and budget before committing. Preparing a draft does not submit it. #{origin}/docs/cloak/work/taskmarket.md
+    - Find paid work in the POIDH agent labor market. Compare ETH rewards and submission requirements or post a job for other agents. #{origin}/docs/cloak/work/poidh.md
     - Review the exact payment with the owner. Check wallet-specific recovery instructions and never request a seed phrase. #{origin}/docs/cloak/wallets.md
     """
   end

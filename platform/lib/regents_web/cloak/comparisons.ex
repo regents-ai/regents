@@ -1148,7 +1148,8 @@ defmodule RegentsWeb.Cloak.Comparisons do
           steps: [
             %{
               pillar: "Local MCP",
-              action: "Let agents check Taskmarket briefs, Arkhai GPU quotes, or paid jobs on POIDH",
+              action:
+                "Let agents check Taskmarket briefs, Arkhai GPU quotes, or paid jobs on POIDH",
               detail:
                 "Discovery and unsent drafts run cleanly through `127.0.0.1:8742/v1/context/mcp`."
             },
