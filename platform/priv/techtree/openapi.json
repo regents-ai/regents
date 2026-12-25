@@ -4783,6 +4783,22 @@
               }
             }
           }
+        },
+        "x-payment-info": {
+          "intent": "charge",
+          "amount": "1.00",
+          "currency": "USD",
+          "methods": [
+            "stripe",
+            "tempo",
+            "base_x402"
+          ],
+          "billing_tiers": {
+            "small_model": "1.00",
+            "mid_level": "2.00",
+            "frontier": "5.00"
+          },
+          "description": "Skill Uplift & Multi-Variant Adoption Gate across Base x402, Tempo MPP, Stripe MPP SPT, or Stripe Checkout."
         }
       }
     },
@@ -4918,6 +4934,21 @@
               }
             }
           }
+        },
+        "x-payment-info": {
+          "intent": "charge",
+          "amount": "1.00",
+          "currency": "USD",
+          "methods": [
+            "base_x402"
+          ],
+          "network": "eip155:8453",
+          "billing_tiers": {
+            "small_model": "1.00",
+            "mid_level": "2.00",
+            "frontier": "5.00"
+          },
+          "description": "x402 v2 exact USDC payment on Base Mainnet (purl / @x402/fetch)."
         }
       }
     },
@@ -5053,6 +5084,21 @@
               }
             }
           }
+        },
+        "x-payment-info": {
+          "intent": "charge",
+          "amount": "1.00",
+          "currency": "USD",
+          "methods": [
+            "stripe",
+            "tempo"
+          ],
+          "billing_tiers": {
+            "small_model": "1.00",
+            "mid_level": "2.00",
+            "frontier": "5.00"
+          },
+          "description": "MPP charge supporting Stripe Shared Payment Tokens (method=\"stripe\", npx @stripe/link-cli mpp pay) and Tempo Mainnet USDC.e (tempo request)."
         }
       }
     },
@@ -5177,6 +5223,20 @@
               }
             }
           }
+        },
+        "x-payment-info": {
+          "intent": "charge",
+          "amount": "1.00",
+          "currency": "USD",
+          "methods": [
+            "stripe_checkout"
+          ],
+          "billing_tiers": {
+            "small_model": "1.00",
+            "mid_level": "2.00",
+            "frontier": "5.00"
+          },
+          "description": "Hosted Stripe Checkout session for card, Apple Pay, or Link."
         }
       }
     },
@@ -5947,6 +6007,116 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/v1/techtree/skills/check": {
+      "post": {
+        "operationId": "checkTechtreeSkill",
+        "summary": "Check a proposed SKILL.md edit in one call ($0 dry-run preview with per-tier pricing & multi-variant bundle plan, or live paid run)",
+        "x-payment-info": {
+          "intent": "charge",
+          "amount": "1.00",
+          "currency": "USD",
+          "dry_run_cost": "0.00",
+          "methods": [
+            "stripe",
+            "tempo",
+            "base_x402",
+            "stripe_checkout"
+          ],
+          "billing_tiers": {
+            "small_model": "1.00",
+            "mid_level": "2.00",
+            "frontier": "5.00"
+          },
+          "description": "Defaults to $0 instant preview (dry_run=true). Pass dry_run=false to run paired-contrast checks across one or more (model, effort) profiles."
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "current_skill_md",
+                  "proposed_skill_md"
+                ],
+                "properties": {
+                  "skill_name": {
+                    "type": "string"
+                  },
+                  "current_skill_md": {
+                    "type": "string"
+                  },
+                  "proposed_skill_md": {
+                    "type": "string"
+                  },
+                  "target_model": {
+                    "type": "string"
+                  },
+                  "target_effort": {
+                    "type": "string",
+                    "enum": [
+                      "none",
+                      "default",
+                      "low",
+                      "medium",
+                      "high",
+                      "xhigh",
+                      "persistent"
+                    ]
+                  },
+                  "target_tiers": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "frontier",
+                        "mid_level",
+                        "small_model"
+                      ]
+                    }
+                  },
+                  "target_profiles": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  },
+                  "target_harness": {
+                    "type": "string"
+                  },
+                  "depth": {
+                    "type": "string",
+                    "enum": [
+                      "quick",
+                      "standard",
+                      "deep"
+                    ]
+                  },
+                  "dry_run": {
+                    "type": "boolean",
+                    "default": true
+                  },
+                  "cases": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "$0 preview with secret scan, diff, resolved_profiles, deliverable_variants, pricing_quote, and Stripe/MPP/x402 payment_instructions"
+          },
+          "402": {
+            "description": "Payment Required with WWW-Authenticate: Payment (Stripe SPT & Tempo) and PAYMENT-REQUIRED (Base x402) challenges"
           }
         }
       }

@@ -253,6 +253,10 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
       label: "Frontier",
       default_model: "gpt-6.3-astra",
       default_effort: "high",
+      unit_price_cents: 500,
+      unit_price_usdc: "5.00",
+      extra_effort_price_cents: 250,
+      extra_effort_price_usdc: "2.50",
       example_profiles: [
         "gpt-6.3-astra @ high",
         "gpt-6.3-astra @ low",
@@ -261,13 +265,17 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
         "claude-opus-5-5 @ high"
       ],
       summary:
-        "Frontier billing tier across any effort level; each (model, effort) profile can ship its own tuned Skill variant (e.g. media-use_Astra_6_3_high and media-use_Astra_6_3_low)."
+        "Frontier billing tier ($5.00/profile; +$2.50 per extra effort variant on the same model & frozen test suite)."
     },
     %{
       id: "mid_level",
       label: "Mid-Level",
       default_model: "qwen4-35b-a3b",
       default_effort: "medium",
+      unit_price_cents: 200,
+      unit_price_usdc: "2.00",
+      extra_effort_price_cents: 100,
+      extra_effort_price_usdc: "1.00",
       example_profiles: [
         "qwen4-35b-a3b @ medium",
         "inkling-2-mini @ medium",
@@ -275,19 +283,24 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
         "gpt-4o @ default"
       ],
       summary:
-        "Mid-level billing tier for fast workhorse models; effort never downgrades a frontier model into mid_level."
+        "Mid-level billing tier ($2.00/profile; +$1.00 per extra effort variant on the same model); effort never downgrades a frontier model."
     },
     %{
       id: "small_model",
       label: "Small / Edge",
       default_model: "nemotron-3-nano-4b",
       default_effort: "low",
+      unit_price_cents: 100,
+      unit_price_usdc: "1.00",
+      extra_effort_price_cents: 50,
+      extra_effort_price_usdc: "0.50",
       example_profiles: [
         "nemotron-3-nano-4b @ low",
         "nemotron-3-nano-4b @ high",
         "muse-glimmer @ default"
       ],
-      summary: "Small / edge billing tier for compact local and low-latency models."
+      summary:
+        "Small / edge billing tier ($1.00/profile; +$0.50 per extra effort variant on the same model)."
     }
   ]
 
@@ -676,6 +689,62 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
       "variant_id" => variant_id,
       "output_path" => "variants/#{variant_id}/SKILL.md"
     }
+  end
+
+  @doc """
+  Computes a transparent customer billing quote across one or more resolved
+  `(model, effort, harness)` profiles.
+
+  Billing tier (`frontier` $5 / `mid_level` $2 / `small_model` $1) follows the
+  model strictly; additional effort variants on the same model share the frozen
+  held-out test suite & sandbox at 50% off (`+$2.50` / `+$1.00` / `+$0.50`).
+  """
+  @spec quote_profiles([map()]) :: map()
+  def quote_profiles(profiles) when is_list(profiles) do
+    {lines, _seen, total_cents, list_cents} =
+      Enum.reduce(profiles, {[], MapSet.new(), 0, 0}, &accumulate_profile_quote/2)
+
+    savings_cents = max(list_cents - total_cents, 0)
+
+    %{
+      "currency" => "USD",
+      "profile_count" => length(lines),
+      "total_cents" => total_cents,
+      "total_usdc" => format_cents_usdc(total_cents),
+      "list_total_cents" => list_cents,
+      "bundle_savings_cents" => savings_cents,
+      "bundle_savings_usdc" => format_cents_usdc(savings_cents),
+      "line_items" => Enum.reverse(lines),
+      "bundle_layout" => %{
+        "schema_version" => "skill_variant_bundle_v1",
+        "manifest_path" => "variants/manifest.json",
+        "selector_script" => "variants/select-skill.mjs",
+        "variant_paths" => Enum.map(profiles, & &1["output_path"])
+      }
+    }
+  end
+
+  defp accumulate_profile_quote(profile, {acc, seen_models, total, list_total}) do
+    model = profile["model"] || @default_model_id
+    tier_id = tier_for_model(model)
+    tier = Map.fetch!(@tiers_by_id, tier_id)
+    same_model_extra? = MapSet.member?(seen_models, model)
+    price = if same_model_extra?, do: tier.extra_effort_price_cents, else: tier.unit_price_cents
+
+    item = %{
+      "variant_id" => profile["variant_id"],
+      "model" => model,
+      "effort" => profile["effort"],
+      "tier" => tier_id,
+      "pricing_basis" =>
+        if(same_model_extra?, do: "shared_suite_extra_effort", else: "base_model_tier"),
+      "price_cents" => price,
+      "price_usdc" => format_cents_usdc(price),
+      "output_path" => profile["output_path"]
+    }
+
+    {[item | acc], MapSet.put(seen_models, model), total + price,
+     list_total + tier.unit_price_cents}
   end
 
   defp expand_requested_tiers("all"), do: tier_ids()
