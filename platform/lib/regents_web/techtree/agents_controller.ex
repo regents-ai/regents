@@ -157,7 +157,14 @@ defmodule RegentsWeb.Techtree.AgentsController do
     uv tool install regents-cli
     regents uplift preflight --lane skills --skill ./SKILL.md --synthesize-env --model gemini-4-neon
     regents uplift pay --lane skills --rail x402 --skill ./SKILL.md --synthesize-env --model gemini-4-neon --wait
-    # Or Tempo MPP (`--rail mpp` / `mppx`), Stripe SPT (`--rail stripe-spt`), or Card (`--rail stripe`).
+
+    # Or official Stripe / Tempo / x402 single-command clients (matching stripe-samples/machine-payments):
+    npx @stripe/link-cli mpp pay {{origin}}/api/v1/techtree/skills/uplift/mpp -X POST \
+      --data '{"skill_md":"# My Skill","synthesize_env":true,"preferred_model":"gpt-6.3-astra","target_effort":"high"}' \
+      --context "Techtree Skill Uplift via Stripe MPP Shared Payment Token"
+    tempo request -X POST {{origin}}/api/v1/techtree/skills/uplift/mpp -H 'content-type: application/json' -d '{"skill_md":"# My Skill","synthesize_env":true}'
+    purl -X POST {{origin}}/api/v1/techtree/skills/uplift/x402 -H 'content-type: application/json' -d '{"skill_md":"# My Skill","synthesize_env":true}'
+    npx mppx@latest validate {{origin}}/api/v1/techtree/skills/uplift/mpp
     ```
 
     ## Where local tests run

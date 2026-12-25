@@ -333,48 +333,20 @@ defmodule RegentsWeb.Techtree.Components.AgentQuickstart do
     |> String.trim()
   end
 
-  defp snippet_for(lane, "stripe_spt", origin, price_usd, cents) do
+  defp snippet_for(lane, "stripe_spt", origin, price_usd, _cents) do
     url = origin <> lane_base_path(lane) <> "/mpp"
     body = sample_json_body(lane)
 
     """
-    // Stripe MPP (method="stripe", Shared Payment Token spt_...) — $#{price_usd} USD
-    // Mint an SPT for #{cents} cents via `link-cli` or Stripe SPT API using the 402 networkId.
-    const url = "#{url}";
-    const body = #{body};
+    # 1. Official Stripe Machine Payments one-liner via @stripe/link-cli (Shared Payment Token, $#{price_usd} USD)
+    #    Matches github.com/stripe-samples/machine-payments (card/Link SPT, zero raw card handling):
+    npx @stripe/link-cli mpp pay #{url} \\
+      -X POST \\
+      --data '#{body}' \\
+      --context "Techtree #{lane} uplift ($#{price_usd} USD via Stripe MPP Shared Payment Token)"
 
-    // 1. Probe for signed WWW-Authenticate: Payment challenge (method="stripe")
-    const probe = await fetch(url, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    const { mpp_challenges } = await probe.json();
-    const stripeChallenge = mpp_challenges.find((c) => c.method === "stripe");
-
-    // 2. Submit Authorization: Payment with single-use spt_... and idempotent request_id
-    const cred = btoa(JSON.stringify({
-      challenge: {
-        id: stripeChallenge.id,
-        method: "stripe",
-        intent: "charge",
-        expires: stripeChallenge.expires,
-        request: stripeChallenge.request_base64url,
-      },
-      payload: { spt: process.env.STRIPE_SPT }, // e.g. spt_...
-    })).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/, "");
-
-    const paid = await fetch(url, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "idempotency-key": crypto.randomUUID(),
-        "authorization": `Payment ${cred}`,
-      },
-      body: JSON.stringify(body),
-    });
-    const receipt = await paid.json();
-    console.log(receipt.order_id, receipt.tracking_url, paid.headers.get("payment-receipt"));
+    # 2. Validate 402 challenge & OpenAPI x-payment-info discovery:
+    npx mppx@latest validate #{url}
     """
     |> String.trim()
   end
@@ -384,25 +356,24 @@ defmodule RegentsWeb.Techtree.Components.AgentQuickstart do
     body = sample_json_body(lane)
 
     """
-    // Tempo Mainnet USDC.e MPP pull charge (eip155:4217) — $#{price_usd} USDC.e
+    # Option A — Official Tempo CLI one-liner ($#{price_usd} USDC.e on Tempo Mainnet):
+    tempo request -X POST #{url} \\
+      -H "content-type: application/json" \\
+      -d '#{body}'
+
+    # Option B — Programmatic TypeScript via mppx/client:
     import { Mppx, tempo } from "mppx/client";
     import { privateKeyToAccount } from "viem/accounts";
 
     const mppx = Mppx.create({
       methods: [tempo({ account: privateKeyToAccount(process.env.TEMPO_PRIVATE_KEY) })],
     });
-
     const res = await mppx.fetch("#{url}", {
       method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "idempotency-key": crypto.randomUUID(),
-      },
+      headers: { "content-type": "application/json", "idempotency-key": crypto.randomUUID() },
       body: JSON.stringify(#{body}),
     });
-
-    const order = await res.json();
-    console.log(order.order_id, order.tracking_url, res.headers.get("payment-receipt"));
+    console.log(await res.json(), res.headers.get("payment-receipt"));
     """
     |> String.trim()
   end
@@ -412,26 +383,24 @@ defmodule RegentsWeb.Techtree.Components.AgentQuickstart do
     body = sample_json_body(lane)
 
     """
-    // Base Mainnet USDC x402 v2 exact payment (eip155:8453) — $#{price_usd} USDC
+    # Option A — Official x402 one-liner via purl ($#{price_usd} USDC on Base Mainnet, eip155:8453):
+    purl -X POST #{url} \\
+      -H "content-type: application/json" \\
+      -d '#{body}'
+
+    # Option B — Programmatic TypeScript via @x402/fetch:
     import { wrapFetchWithPayment, x402Client } from "@x402/fetch";
     import { registerExactEvmScheme } from "@x402/evm/exact/client";
     import { privateKeyToAccount } from "viem/accounts";
 
     const client = new x402Client();
     registerExactEvmScheme(client, { signer: privateKeyToAccount(process.env.EVM_PRIVATE_KEY) });
-    const fetchWithPay = wrapFetchWithPayment(fetch, client);
-
-    const res = await fetchWithPay("#{url}", {
+    const res = await wrapFetchWithPayment(fetch, client)("#{url}", {
       method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "idempotency-key": crypto.randomUUID(),
-      },
+      headers: { "content-type": "application/json", "idempotency-key": crypto.randomUUID() },
       body: JSON.stringify(#{body}),
     });
-
-    const order = await res.json();
-    console.log(order.order_id, order.tracking_url, res.headers.get("payment-response"));
+    console.log(await res.json(), res.headers.get("payment-response"));
     """
     |> String.trim()
   end

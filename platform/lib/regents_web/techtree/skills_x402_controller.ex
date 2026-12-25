@@ -385,6 +385,17 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       })
 
     deliverable_variants = Enum.map(resolved_profiles, & &1["variant_id"])
+    pricing_quote = SkillsX402Promo.quote_profiles(resolved_profiles)
+    origin = RegentsWeb.Endpoint.url()
+
+    payment_instructions = %{
+      payment_link: "#{origin}/api/v1/techtree/skills/uplift/mpp",
+      stripe_checkout_link: "#{origin}/api/v1/techtree/skills/uplift/stripe",
+      agent:
+        "POST to #{origin}/api/v1/techtree/skills/uplift/mpp with `npx @stripe/link-cli mpp pay` (Stripe SPT), `tempo request -X POST` (Tempo USDC.e), or `purl -X POST #{origin}/api/v1/techtree/skills/uplift/x402` (Base USDC).",
+      browser:
+        "POST #{origin}/api/v1/techtree/skills/uplift/stripe to receive a hosted Stripe Checkout URL for card, Apple Pay, or Link."
+    }
 
     conn
     |> ExactResponse.put_api_headers()
@@ -403,6 +414,8 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       target_harness: target_harness,
       resolved_profiles: resolved_profiles,
       deliverable_variants: deliverable_variants,
+      pricing_quote: pricing_quote,
+      payment_instructions: payment_instructions,
       available_tiers: SkillsX402Promo.model_tiers(),
       depth: depth_label_for_tier(tier),
       price_usdc: price_usdc,
@@ -429,6 +442,9 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
         target_harness: target_harness,
         profile_count: length(resolved_profiles),
         deliverable_variants: deliverable_variants,
+        total_usdc: pricing_quote["total_usdc"],
+        bundle_savings_usdc: pricing_quote["bundle_savings_usdc"],
+        payment_link: payment_instructions.payment_link,
         recommended_next_call:
           if(preview.ready?, do: "techtree_check_skill(dry_run=false)", else: "fix_inputs_first"),
         cli_command: "regents techtree skills check --stdin"
@@ -5922,10 +5938,17 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       probe_402_curl: "curl -i -X POST #{endpoint} -H 'content-type: application/json' -d '{}'",
       preflight_dry_run_curl:
         "curl -i -X POST #{endpoint} -H 'content-type: application/json' -d '#{sample_body}'",
+      base_x402_purl:
+        "purl -X POST #{endpoint}/x402 -H 'content-type: application/json' -d '#{sample_body}'",
       base_x402_ts:
         "npx tsx -e 'import {wrapFetchWithPayment,x402Client} from \"@x402/fetch\"; import {registerExactEvmScheme} from \"@x402/evm/exact/client\"; import {privateKeyToAccount} from \"viem/accounts\"; const c=new x402Client(); registerExactEvmScheme(c,{signer:privateKeyToAccount(process.env.EVM_PRIVATE_KEY)}); const r=await wrapFetchWithPayment(fetch,c)(\"#{endpoint}/x402\",{method:\"POST\",headers:{\"content-type\":\"application/json\",\"idempotency-key\":crypto.randomUUID()},body:JSON.stringify(#{sample_body})}); console.log(await r.json())'",
+      tempo_cli:
+        "tempo request -X POST #{mpp_url} -H 'content-type: application/json' -d '#{sample_body}'",
       tempo_mppx_ts:
         "npx tsx -e 'import {Mppx,tempo} from \"mppx/client\"; import {privateKeyToAccount} from \"viem/accounts\"; const m=Mppx.create({methods:[tempo({account:privateKeyToAccount(process.env.TEMPO_PRIVATE_KEY)})]}); const r=await m.fetch(\"#{mpp_url}\",{method:\"POST\",headers:{\"content-type\":\"application/json\",\"idempotency-key\":crypto.randomUUID()},body:JSON.stringify(#{sample_body})}); console.log(await r.json())'",
+      stripe_link_cli:
+        "npx @stripe/link-cli mpp pay #{mpp_url} -X POST --data '#{sample_body}' --context \"Techtree uplift via Stripe MPP Shared Payment Token\"",
+      mppx_validate: "npx mppx@latest validate #{mpp_url}",
       stripe_mpp_spt:
         "POST #{mpp_url} with Authorization: Payment <base64url({challenge, payload: {spt: \"spt_...\"}})>",
       stripe_checkout_curl:
@@ -6000,10 +6023,17 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       probe_402_curl: "curl -i -X POST #{endpoint} -H 'content-type: application/json' -d '{}'",
       preflight_dry_run_curl:
         "curl -i -X POST #{endpoint} -H 'content-type: application/json' -d '#{sample_body}'",
+      base_x402_purl:
+        "purl -X POST #{endpoint}/x402 -H 'content-type: application/json' -d '#{sample_body}'",
       base_x402_ts:
         "npx tsx -e 'import {wrapFetchWithPayment,x402Client} from \"@x402/fetch\"; import {registerExactEvmScheme} from \"@x402/evm/exact/client\"; import {privateKeyToAccount} from \"viem/accounts\"; const c=new x402Client(); registerExactEvmScheme(c,{signer:privateKeyToAccount(process.env.EVM_PRIVATE_KEY)}); const r=await wrapFetchWithPayment(fetch,c)(\"#{endpoint}/x402\",{method:\"POST\",headers:{\"content-type\":\"application/json\",\"idempotency-key\":crypto.randomUUID()},body:JSON.stringify(#{sample_body})}); console.log(await r.json())'",
+      tempo_cli:
+        "tempo request -X POST #{mpp_url} -H 'content-type: application/json' -d '#{sample_body}'",
       tempo_mppx_ts:
         "npx tsx -e 'import {Mppx,tempo} from \"mppx/client\"; import {privateKeyToAccount} from \"viem/accounts\"; const m=Mppx.create({methods:[tempo({account:privateKeyToAccount(process.env.TEMPO_PRIVATE_KEY)})]}); const r=await m.fetch(\"#{mpp_url}\",{method:\"POST\",headers:{\"content-type\":\"application/json\",\"idempotency-key\":crypto.randomUUID()},body:JSON.stringify(#{sample_body})}); console.log(await r.json())'",
+      stripe_link_cli:
+        "npx @stripe/link-cli mpp pay #{mpp_url} -X POST --data '#{sample_body}' --context \"Techtree uplift via Stripe MPP Shared Payment Token\"",
+      mppx_validate: "npx mppx@latest validate #{mpp_url}",
       stripe_mpp_spt:
         "POST #{mpp_url} with Authorization: Payment <base64url({challenge, payload: {spt: \"spt_...\"}})>",
       stripe_checkout_curl:
