@@ -1,8 +1,9 @@
 import type {IslandRenderer} from "../canvas_island"
 import {showingTheme, type Theme} from "../theme"
 import {setupCubes} from "./blocks"
+import {trackPointer} from "./pointer"
 import {program} from "./program"
-import {cloak, regents} from "./shaders"
+import {cloak, panels, panelVertices, regents} from "./shaders"
 
 export type FooterRenderer = IslandRenderer & {theme: Theme}
 
@@ -96,8 +97,12 @@ export async function loadArt(
   })
   if (!gl || gl.isContextLost()) throw new Error("WebGL unavailable")
   const atlas = await lettering(isCloak)
-  const background = program(gl, triangle, isCloak ? cloak : regents)
-  const cubes = isCloak ? setupCubes(gl, canvas) : null
+  const background = program(gl, isCloak ? triangle : panels, isCloak ? cloak : regents)
+  const cubes = isCloak ? setupCubes(gl) : null
+  const pointer = trackPointer(canvas)
+  const panelHits = isCloak ? null : gl.getUniformLocation(background.handle, "hits[0]")
+  const hits = new Float32Array(16)
+  let lastFrame = 0
   const texture = gl.createTexture()
   gl.activeTexture(gl.TEXTURE0)
   gl.bindTexture(gl.TEXTURE_2D, texture)
@@ -109,6 +114,7 @@ export async function loadArt(
   let previous = performance.now()
   const root = canvas.parentElement!
   function resize(width: number, height: number) {
+    hits.fill(0)
     canvas.width = width
     canvas.height = height
   }
@@ -132,8 +138,33 @@ export async function loadArt(
       // A throw can cross the loop boundary. Only the choreography wraps.
       const phase = time % period
       background.use(phase, small, this.theme === "light")
-      gl.drawArrays(gl.TRIANGLES, 0, 3)
-      cubes?.draw(phase, small, time)
+      const strength = pointer.take()
+      const path = pointer.path
+      let count = 3
+      if (panelHits) {
+        // One impulse per panel. A click gets its full second to settle even if the mouse moves.
+        for (let i = 0; i < hits.length; i += 4) {
+          hits[i + 3] += time - lastFrame
+          if (hits[i + 3] >= (hits[i + 2] < 0 ? 1 : 0.38)) hits[i + 2] = 0
+        }
+        lastFrame = time
+        if (strength) {
+          const x = path[2],
+            y = path[3]
+          const panel = small ? Math.floor(x * 2) + 2 * Math.floor((1 - y) * 2) : Math.floor(x * 4)
+          const i = panel * 4
+          if (strength < 0 || hits[i + 2] >= 0) {
+            hits[i] = x
+            hits[i + 1] = y
+            hits[i + 2] = strength
+            hits[i + 3] = 0
+          }
+        }
+        gl.uniform4fv(panelHits, hits)
+        if (hits[2] || hits[6] || hits[10] || hits[14]) count = panelVertices
+      }
+      gl.drawArrays(gl.TRIANGLES, 0, count)
+      cubes?.draw(phase, small, time, path, strength)
     },
     async settled() {
       if (gl.getError() !== gl.NO_ERROR || gl.isContextLost())
@@ -145,6 +176,7 @@ export async function loadArt(
       gl.bindVertexArray(null)
       gl.deleteTexture(texture)
       background.dispose()
+      pointer.dispose()
       cubes?.dispose()
     },
   }

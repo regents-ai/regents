@@ -6,6 +6,7 @@ uniform vec2 size;
 uniform bool mobile;
 // Platform --color-bg in sRGB. The Regents strip always uses the dark stock.
 const vec3 darkPaper=vec3(11.)/255.;
+const float clickTravel=.195;
 const float PI=3.14159265,TAU=6.2831853;
 float sat(float a){return clamp(a,0.,1.);}
 float sq(float x){return x*x;}
@@ -50,7 +51,80 @@ float tickCode(vec2 p,float x){
 }
 `
 
-export const regents = `out vec4 frag;
+// A 36 x 36 patch covers the burst diameter even at 57 tiles per art unit.
+// The first triangle prints the panels. Only lifted tiles need extra geometry.
+const side = 36
+export const panelVertices = 3 + 4 * side * side * 6
+const panelMotion = `
+uniform vec4 hits[4]; // pointer in bottom-up UV, signed strength, age
+const float height=16./9.;
+vec2 layoutSize(){return mobile?vec2(2.,2.):vec2(4.,1.);}
+float phase(int col){return mod(t+1.85+3.75*float(col),30.);}
+float density(int col){
+ const float count[8]=float[8](39.,57.,37.,43.,39.,51.,39.,39.);
+ return count[col+(phase(col)>=15.?4:0)];
+}
+vec2 origin(vec2 cell){
+ return vec2(cell.x+.50,layoutSize().y-cell.y-.456)*size/layoutSize();
+}
+float radius(float strength){return strength<0.?.292:.16;}
+vec2 tileRoom(vec2 center,float n,float w){
+ return vec2(min(.54,.5*size.x/(layoutSize().x*w)),.62)-abs(center)-.5/n;
+}
+vec2 centerOf(vec2 p,float n){return (floor(p*n)+.5)/n;}
+`
+
+export const panels =
+  panelMotion +
+  `
+flat out vec3 moved;
+void main(){
+ moved=vec3(0.);
+ if(gl_VertexID<3){
+   vec2 v=vec2((gl_VertexID<<1)&2,gl_VertexID&2);
+   gl_Position=vec4(v*2.-1.,0.,1.);
+   return;
+ }
+ const int side=${side};
+ int tile=(gl_VertexID-3)/6;
+ int col=tile/(side*side);
+ vec4 hit=hits[col];
+ gl_Position=vec4(2.,2.,0.,1.);
+ if(hit.z==0.)return;
+ vec2 layoutDims=layoutSize();
+ vec2 cell=mobile?vec2(col%2,col/2):vec2(col,0);
+ float w=size.y/(layoutDims.y*height);
+ vec2 at=origin(cell);
+ float n=density(col);
+ vec2 cursor=(hit.xy*size-at)/w;
+ vec2 center=centerOf(cursor,n)+(vec2(tile%side,(tile/side)%side)-float(side/2))/n;
+ vec2 d=center-cursor;
+ float r=length(d),reach=radius(hit.z);
+ if(r>=reach)return;
+ bool burst=hit.z<0.;
+ float seed=hash(floor(center*n));
+ float lag=burst?.42*r:0.;
+ float life=sat((hit.w-lag)/(1.-lag));
+ float lift=burst?1.-pow(1.-sat(life*3.6),3.):1.;
+ float pull=1.-smoothstep(burst?.19:0.,burst?1.:.38,life);
+ float travel=burst?clickTravel*.5:.006+.013*hit.z;
+ vec2 dir=r>.0001?d/r:vec2(cos(seed*TAU),sin(seed*TAU));
+ vec2 delta=dir*travel*(.79+.39*seed)*lift*pull*(1.-smoothstep(.12*reach,reach,r));
+ // Taper at the panel and type margins so a tile never enters its neighbour.
+ vec2 room=tileRoom(center,n,w);
+ if(min(room.x,room.y)<=0.)return;
+ delta=clamp(delta,-room,room);
+ const vec2 corners[6]=vec2[6](vec2(0),vec2(1,0),vec2(0,1),vec2(0,1),vec2(1,0),vec2(1));
+ vec2 p=center+delta+(corners[(gl_VertexID-3)%6]-.5)/n;
+ moved=vec3(delta,1.);
+ gl_Position=vec4((at+p*w)/size*2.-1.,0.,1.);
+}
+`
+
+export const regents =
+  panelMotion +
+  `out vec4 frag;
+flat in vec3 moved;
 const vec3 paper=vec3(.973,.972,.953);
 float aa;
 float fillShape(float d){return 1.-smoothstep(-aa,aa,d);}
@@ -311,18 +385,17 @@ vec3 access(vec2 p,float h){
 }
 void main(){
  vec2 uv=vec2(gl_FragCoord.x,size.y-gl_FragCoord.y)/size;
- vec2 panels=mobile?vec2(2.,2.):vec2(4.,1.);
+ vec2 panels=layoutSize();
  vec2 cell=floor(uv*panels);
  int col=int(cell.x+2.*cell.y);
  // One art unit stays 9/16 of the panel height. Wider panels gain paper on both sides.
- float height=16./9.;
  float w=size.y/(panels.y*height);
  vec2 pt=fract(uv*panels)*size/(panels*w);
  pt.x+=.5*(1.-size.x/(panels.x*w));
  aa=.68/w;
- vec2 p=vec2(pt.x-.50,.456*height-pt.y);
+ vec2 p=(gl_FragCoord.xy-origin(cell))/w-moved.xy;
  // Phase-shifted tile wipes keep three panels readable during each change.
- float clock=mod(t+1.85+3.75*float(col),30.);
+ float clock=phase(col);
  float f=mod(clock+7.5,15.)-7.5;
  float shift=.37*p.y+.31*p.x+.13*(hash(floor(p*39.))-.5);
  float edge=(f-shift);
@@ -350,6 +423,17 @@ void main(){
  float fade=max(smoothstep(.47,.683,abs(p.y)),smoothstep(.478,.54,abs(p.x)));
  vec3 bg[8]=vec3[8](darkPaper,paper,darkPaper,vec3(.99,.975,1.),
     darkPaper,vec3(.944,.966,1.),darkPaper,vec3(.851,.922,.912));
+ // Expose the matching paper under each lifted tile, leaving the type untouched.
+ vec4 hit=hits[col];
+ if(moved.z==0. && hit.z!=0.){
+    float n=density(col);
+    vec2 center=centerOf(p,n);
+    vec2 cursor=(hit.xy*size-origin(cell))/w;
+    if(length(center-cursor)<radius(hit.z) && all(greaterThan(tileRoom(center,n,w),vec2(0.)))){
+       frag=vec4(bg[id],1.);
+       return;
+    }
+ }
  c=mix(c,accent[id],.97*(1.-mask));
  c+=grain(floor(gl_FragCoord.xy))*(white?.022:.027);
  c=mix(c,bg[id],fade);
@@ -557,7 +641,7 @@ void main(){
      vec2 radial=r>.001?d/r:vec2(cos(seed*TAU),sin(seed*TAU));
      vec2 push=segment/max(length(segment),.0001);
      vec2 aim=burst?radial:mix(radial,push,.72*force);
-     float power=weight*(burst?.195:.036+.158*force)*(.79+.39*s);
+     float power=weight*(burst?clickTravel:.036+.158*force)*(.79+.39*s);
      nextLaunch=vec4(pos,elapsed);
      nextKick=vec4(power*vec3(aim,.45+seed*.69),burst?.42*r:0.);
    }
