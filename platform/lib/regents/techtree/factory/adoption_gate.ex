@@ -1396,6 +1396,9 @@ defmodule Regents.Techtree.Factory.AdoptionGate do
     by_slug = Map.new(list, &{&1.slug, &1})
 
     [
+      build_skills_sh_media_use_card(),
+      build_skills_sh_agent_browser_card(),
+      build_skills_sh_find_skills_card(),
       build_cloudflare_card(by_slug),
       build_supabase_card(by_slug),
       build_react_v1_card(by_slug),
@@ -1445,6 +1448,351 @@ defmodule Regents.Techtree.Factory.AdoptionGate do
   end
 
   defp infer_cell_effort(_), do: "default"
+
+  defp build_skills_sh_media_use_card do
+    gate = %{
+      "schema_version" => @schema_version,
+      "verdict" => "adopt_skill_patch",
+      "verdict_label" => "Adopt Skill Patch",
+      "target_model" => "nemotron-3-nano-4b",
+      "target_effort" => "low",
+      "model_tier" => "small_model",
+      "variant_id" => "media-use_Nemotron_3_Nano_4B_low",
+      "target_harness" => "verifiers",
+      "transfer_scope" =>
+        "Execution-verified on 8 SHA-256-frozen cases (sha256:ebb4b71f): +37.5 pp (0 regressions) on Nemotron 3 Nano 4B @ low and +25.0 pp @ high, while Qwen4 35B A3B @ low already scored 100% upstream and regressed -12.5 pp on this small-model patch — proving why Techtree ships per-(model, effort) variant bundles.",
+      "environment_check_snippet" => nil,
+      "headline_metrics" => %{
+        "unattended_verified_jobs_completed" => 6,
+        "baseline_vs_candidate_mean_gain" => 37.5,
+        "worst_case_regression" => %{
+          "delta_pp" => 0.0,
+          "broken_cases_count" => 0,
+          "healthy_jobs_killed" => 0,
+          "case_id" => nil,
+          "summary" =>
+            "0 regressions on Nemotron 3 Nano 4B @ low (3/8 -> 6/8; CLI sandbox exec 1/3 -> 2/3) and @ high (3/8 -> 5/8). On Qwen4 35B A3B @ low, keep upstream (8/8 vs 7/8)."
+        },
+        "human_rescue_minutes" => 0.0,
+        "total_cost_usd" => 1.0
+      },
+      "rollback_command" => "git checkout -- skills/media-use/SKILL.md",
+      "paired_cases" => [
+        %{
+          "case_id" => "mu-test-i1",
+          "kind" => "intervene",
+          "label" => "Where this Skill helped (small_model @ low)",
+          "summary" =>
+            "Emitted executable `npx hyperframes media-use resolve --candidates` and `remove-background` commands plus `billing` refusal handling (3/8 -> 6/8, +37.5 pp, 34% fewer words).",
+          "baseline_outcome" => "3/8 passed (1/3 CLI exec)",
+          "candidate_outcome" => "6/8 passed (2/3 CLI exec)",
+          "delta_pp" => 37.5,
+          "status" => "helped"
+        },
+        %{
+          "case_id" => "mu-test-i2",
+          "kind" => "back_off",
+          "label" => "Where Qwen4 35B (mid_level) kept upstream",
+          "summary" =>
+            "On Qwen4 35B A3B @ low, upstream already passed 8/8 (3/3 CLI exec) while the small-model patch omitted waiting for auth login on mu-test-i2 (8/8 -> 7/8) — so the bundle routes mid_level to upstream and small_model to media-use_Nemotron_3_Nano_4B_low.",
+          "baseline_outcome" => "8/8 passed (Qwen4 low)",
+          "candidate_outcome" => "7/8 passed (kept upstream)",
+          "delta_pp" => -12.5,
+          "status" => "regressed"
+        }
+      ],
+      "decision_record" => %{
+        "pre_experiment_plausible_gain" =>
+          "+20 to +40 pp on small_model CLI command execution without hurting mid_level models.",
+        "limiting_assumption_type" => "single_machine_measurement",
+        "limiting_assumption_note" =>
+          "Measured in execution-verified sandbox (bench_top6_exec.py) across Nemotron 3 Nano 4B (low/high) and Qwen4 35B A3B (low); frontier Astra 6.3 not yet tested.",
+        "reopen_trigger" =>
+          "Re-run when HeyGen updates hyperframes media-use CLI flags or when adding frontier Astra 6.3 high/low variants."
+      }
+    }
+
+    %{
+      id: "skills-sh-media-use",
+      slug: "skills-sh-media-use",
+      skill_name: "media-use (skills.sh Top #5 · 1.9M installs)",
+      maker: "heygen-com/hyperframes",
+      detail_href: "/techtree/app",
+      baseline_rate: 37.5,
+      candidate_rate: 75.0,
+      p_value: nil,
+      repeats: 1,
+      final_cases: 8,
+      adoption_gate: gate,
+      matrix: [
+        %{
+          model: "Nemotron 3 Nano 4B",
+          effort: "low",
+          tier: "small_model",
+          harness: "verifiers",
+          status: "passed",
+          note: "3/8 -> 6/8 (+37.5 pp · 0 reg · ship media-use_Nemotron_3_Nano_4B_low)"
+        },
+        %{
+          model: "Nemotron 3 Nano 4B",
+          effort: "high",
+          tier: "small_model",
+          harness: "verifiers",
+          status: "passed",
+          note: "3/8 -> 5/8 (+25.0 pp · 0 reg · ship media-use_Nemotron_3_Nano_4B_high)"
+        },
+        %{
+          model: "Qwen4 35B A3B",
+          effort: "low",
+          tier: "mid_level",
+          harness: "verifiers",
+          status: "regressed",
+          note: "8/8 -> 7/8 (-12.5 pp · keep upstream on mid_level)"
+        },
+        %{
+          model: "Astra 6.3",
+          effort: "high",
+          tier: "frontier",
+          harness: "claude-code",
+          status: "untested",
+          note: "Not tested yet ($5.00 · +$2.50 for Astra 6.3 low bundle)"
+        }
+      ],
+      runnable_check: "regents techtree skills check --stdin < media-use-check.json",
+      dry_run_curl:
+        ~s(curl -i -X POST https://regents.sh/api/v1/techtree/skills/check -H 'content-type: application/json' -d '{"skill_name":"media-use","dry_run":true,"target_profiles":[{"model":"gpt-6.3-astra","effort":"high"},{"model":"gpt-6.3-astra","effort":"low"}],"current_skill_md":"# media-use\\n...","proposed_skill_md":"# media-use candidate\\n..."}')
+    }
+  end
+
+  defp build_skills_sh_agent_browser_card do
+    gate = %{
+      "schema_version" => @schema_version,
+      "verdict" => "adopt_skill_patch",
+      "verdict_label" => "Adopt Skill Patch",
+      "target_model" => "qwen4-35b-a3b",
+      "target_effort" => "low",
+      "model_tier" => "mid_level",
+      "variant_id" => "agent-browser_Qwen4_35B_low",
+      "target_harness" => "verifiers",
+      "transfer_scope" =>
+        "Execution-verified 2x2 effort flip (sha256:41ceae68): on Qwen4 35B A3B, the patch gained +12.5 pp at low (7/8 -> 8/8) but regressed -12.5 pp at high (8/8 -> 7/8); on Nemotron 3 Nano 4B it flipped opposite (8/8 flat at low, +12.5 pp & 6/7 -> 7/7 CLI exec at high).",
+      "environment_check_snippet" => nil,
+      "headline_metrics" => %{
+        "unattended_verified_jobs_completed" => 8,
+        "baseline_vs_candidate_mean_gain" => 12.5,
+        "worst_case_regression" => %{
+          "delta_pp" => 0.0,
+          "broken_cases_count" => 0,
+          "healthy_jobs_killed" => 0,
+          "case_id" => nil,
+          "summary" =>
+            "0 regressions on Qwen4 35B A3B @ low (7/8 -> 8/8, 7/7 CLI exec) and Nemotron 3 Nano 4B @ high (7/8 -> 8/8, 6/7 -> 7/7 CLI exec). Keep upstream on Qwen4 @ high (-12.5 pp on ab-test-i1)."
+        },
+        "human_rescue_minutes" => 0.0,
+        "total_cost_usd" => 2.0
+      },
+      "rollback_command" => "git checkout -- skills/agent-browser/SKILL.md",
+      "paired_cases" => [
+        %{
+          "case_id" => "ab-test-i1",
+          "kind" => "intervene",
+          "label" => "Where it helped (Qwen4 @ low & Nemotron @ high)",
+          "summary" =>
+            "Distinguished `agent-browser skills get vercel` from `vercel-sandbox` cleanly on Qwen4 @ low (7/8 -> 8/8) and fixed `vercel-sandbox` CLI exec on Nemotron @ high (6/7 -> 7/7) with 36% fewer words.",
+          "baseline_outcome" => "7/8 passed",
+          "candidate_outcome" => "8/8 passed (7/7 CLI exec)",
+          "delta_pp" => 12.5,
+          "status" => "helped"
+        },
+        %{
+          "case_id" => "ab-test-i1-high",
+          "kind" => "back_off",
+          "label" => "Where Qwen4 @ high effort flipped to keep upstream",
+          "summary" =>
+            "Turning on high-effort thinking on the exact same Qwen4 35B A3B weights let upstream score 8/8 while the compact patch slipped to 7/8 — routed automatically via variants/manifest.json.",
+          "baseline_outcome" => "8/8 passed (Qwen4 high)",
+          "candidate_outcome" => "7/8 passed (kept upstream)",
+          "delta_pp" => -12.5,
+          "status" => "regressed"
+        }
+      ],
+      "decision_record" => %{
+        "pre_experiment_plausible_gain" =>
+          "Verify whether a compact 327-word Skill improves sub-skill routing across low vs high effort.",
+        "limiting_assumption_type" => "single_machine_measurement",
+        "limiting_assumption_note" =>
+          "Symmetric effort-level flip empirically observed across Qwen4 35B A3B (mid_level) and Nemotron 3 Nano 4B (small_model) in execution-verified CLI sandbox.",
+        "reopen_trigger" =>
+          "Re-run when agent-browser adds specialized sub-skills or when ordering frontier Astra 6.3 variants."
+      }
+    }
+
+    %{
+      id: "skills-sh-agent-browser",
+      slug: "skills-sh-agent-browser",
+      skill_name: "agent-browser (skills.sh Top #2 · 2.2M installs)",
+      maker: "vercel-labs/agent-browser",
+      detail_href: "/techtree/app",
+      baseline_rate: 87.5,
+      candidate_rate: 100.0,
+      p_value: nil,
+      repeats: 1,
+      final_cases: 8,
+      adoption_gate: gate,
+      matrix: [
+        %{
+          model: "Qwen4 35B A3B",
+          effort: "low",
+          tier: "mid_level",
+          harness: "verifiers",
+          status: "passed",
+          note: "7/8 -> 8/8 (+12.5 pp · 7/7 CLI exec · ship agent-browser_Qwen4_35B_low)"
+        },
+        %{
+          model: "Qwen4 35B A3B",
+          effort: "high",
+          tier: "mid_level",
+          harness: "verifiers",
+          status: "regressed",
+          note: "8/8 -> 7/8 (-12.5 pp · keep upstream at high effort)"
+        },
+        %{
+          model: "Nemotron 3 Nano 4B",
+          effort: "low",
+          tier: "small_model",
+          harness: "verifiers",
+          status: "passed",
+          note: "8/8 -> 8/8 (+0.0 pp · 7/7 CLI exec · keep upstream)"
+        },
+        %{
+          model: "Nemotron 3 Nano 4B",
+          effort: "high",
+          tier: "small_model",
+          harness: "verifiers",
+          status: "passed",
+          note: "7/8 -> 8/8 (+12.5 pp · 6/7 -> 7/7 CLI exec · ship high variant)"
+        }
+      ],
+      runnable_check: "regents techtree skills check --stdin < agent-browser-check.json",
+      dry_run_curl:
+        ~s(curl -i -X POST https://regents.sh/api/v1/techtree/skills/check -H 'content-type: application/json' -d '{"skill_name":"agent-browser","dry_run":true,"target_profiles":[{"model":"qwen4-35b-a3b","effort":"low"},{"model":"qwen4-35b-a3b","effort":"high"}],"current_skill_md":"# agent-browser\\n...","proposed_skill_md":"# agent-browser candidate\\n..."}')
+    }
+  end
+
+  defp build_skills_sh_find_skills_card do
+    gate = %{
+      "schema_version" => @schema_version,
+      "verdict" => "adopt_skill_patch",
+      "verdict_label" => "Adopt Skill Patch",
+      "target_model" => "qwen4-35b-a3b",
+      "target_effort" => "high",
+      "model_tier" => "mid_level",
+      "variant_id" => "find-skills_Qwen4_35B_high",
+      "target_harness" => "verifiers",
+      "transfer_scope" =>
+        "Execution-verified on 8 SHA-256-frozen cases (sha256:b0983050): on Qwen4 35B A3B @ high effort, the patch stopped over-triggering `npx skills find` on plain git questions (+12.5 pp, 6/8 -> 7/8, 0 regressions), while Qwen4 @ low already scored 8/8 upstream.",
+      "environment_check_snippet" => nil,
+      "headline_metrics" => %{
+        "unattended_verified_jobs_completed" => 7,
+        "baseline_vs_candidate_mean_gain" => 12.5,
+        "worst_case_regression" => %{
+          "delta_pp" => 0.0,
+          "broken_cases_count" => 0,
+          "healthy_jobs_killed" => 0,
+          "case_id" => nil,
+          "summary" =>
+            "0 regressions on Qwen4 35B A3B @ high (6/8 -> 7/8; 3/3 CLI exec; 52% fewer words). Keep upstream on Qwen4 @ low (8/8) and Nemotron 4B @ high (7/8 vs 6/8)."
+        },
+        "human_rescue_minutes" => 0.0,
+        "total_cost_usd" => 2.0
+      },
+      "rollback_command" => "git checkout -- skills/find-skills/SKILL.md",
+      "paired_cases" => [
+        %{
+          "case_id" => "fs-test-i3",
+          "kind" => "intervene",
+          "label" => "Where this Skill helped (small_model @ low)",
+          "summary" =>
+            "Included the exact `npx skills add` command, `skills.sh` review link, and explicit scope confirmation (without `-y`) on Nemotron 3 Nano 4B @ low while trimming Skill length 52% (945 -> 458 words).",
+          "baseline_outcome" => "Failed (omitted confirmation)",
+          "candidate_outcome" => "Passed (3/3 CLI exec)",
+          "delta_pp" => 12.5,
+          "status" => "helped"
+        },
+        %{
+          "case_id" => "fs-test-b1",
+          "kind" => "back_off",
+          "label" => "Where this Skill backed off cleanly (Qwen4 @ high)",
+          "summary" =>
+            "At high thinking effort, upstream over-triggered `npx skills find` when asked how to squash two git commits; the concise 458-word candidate stayed strictly on `git rebase` (6/8 -> 7/8, +12.5 pp).",
+          "baseline_outcome" => "Failed (over-triggered CLI)",
+          "candidate_outcome" => "Passed (clean back-off)",
+          "delta_pp" => 12.5,
+          "status" => "backed_off"
+        }
+      ],
+      "decision_record" => %{
+        "pre_experiment_plausible_gain" =>
+          "Reduce high-effort over-triggering and trim 945-word Skill bloat by half without losing CLI accuracy.",
+        "limiting_assumption_type" => "single_machine_measurement",
+        "limiting_assumption_note" =>
+          "Verified in execution sandbox across Qwen4 35B A3B (low/high) and Nemotron 3 Nano 4B (low/high); frontier Astra 6.3 not yet tested.",
+        "reopen_trigger" =>
+          "Re-run when vercel-labs/skills changes CLI flags or when testing frontier Astra 6.3 high/low."
+      }
+    }
+
+    %{
+      id: "skills-sh-find-skills",
+      slug: "skills-sh-find-skills",
+      skill_name: "find-skills (skills.sh Top #1 · 4.9M installs)",
+      maker: "vercel-labs/skills",
+      detail_href: "/techtree/app",
+      baseline_rate: 75.0,
+      candidate_rate: 87.5,
+      p_value: nil,
+      repeats: 1,
+      final_cases: 8,
+      adoption_gate: gate,
+      matrix: [
+        %{
+          model: "Qwen4 35B A3B",
+          effort: "high",
+          tier: "mid_level",
+          harness: "verifiers",
+          status: "passed",
+          note: "6/8 -> 7/8 (+12.5 pp · 0 reg · ship find-skills_Qwen4_35B_high)"
+        },
+        %{
+          model: "Qwen4 35B A3B",
+          effort: "low",
+          tier: "mid_level",
+          harness: "verifiers",
+          status: "passed",
+          note: "8/8 -> 8/8 (+0.0 pp · 3/3 CLI exec · keep upstream)"
+        },
+        %{
+          model: "Nemotron 3 Nano 4B",
+          effort: "high",
+          tier: "small_model",
+          harness: "verifiers",
+          status: "regressed",
+          note: "7/8 -> 6/8 (-12.5 pp · keep upstream on small_model high)"
+        },
+        %{
+          model: "Astra 6.3",
+          effort: "high",
+          tier: "frontier",
+          harness: "claude-code",
+          status: "untested",
+          note: "Not tested yet ($5.00 · +$2.50 for Astra 6.3 low bundle)"
+        }
+      ],
+      runnable_check: "regents techtree skills check --stdin < find-skills-check.json",
+      dry_run_curl:
+        ~s(curl -i -X POST https://regents.sh/api/v1/techtree/skills/check -H 'content-type: application/json' -d '{"skill_name":"find-skills","dry_run":true,"target_profiles":[{"model":"qwen4-35b-a3b","effort":"high"},{"model":"qwen4-35b-a3b","effort":"low"}],"current_skill_md":"# find-skills\\n...","proposed_skill_md":"# find-skills candidate\\n..."}')
+    }
+  end
 
   defp build_cloudflare_card(by_slug) do
     case Map.get(by_slug, "cloudflare-agents-sdk-qwen4-35b-a3b") do

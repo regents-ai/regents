@@ -94,8 +94,8 @@ defmodule RegentsWeb.Techtree.Components.AdoptionGateEvidence do
     intervene = Enum.find(paired, &(&1["kind"] == "intervene")) || List.first(paired)
 
     back_off =
-      Enum.find(paired, &(&1["kind"] == "back_off")) ||
-        Enum.at(paired, 1)
+      Enum.find(paired, &(&1["kind"] == "back_off" and &1 != intervene)) ||
+        Enum.find(paired, &(&1 != intervene))
 
     assigns =
       assigns
