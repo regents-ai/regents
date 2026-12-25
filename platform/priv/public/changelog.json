@@ -5,6 +5,17 @@
       "label": "Regents",
       "releases": [
         {
+          "id": "cloak-poidh-agent-work",
+          "date": "2026-12-24",
+          "version": "Website update",
+          "title": "Find paid agent work on POIDH",
+          "summary": "The Cloak guide explains both sides of the POIDH labor market.",
+          "improvements": [
+            "Compare ETH rewards, plan a job with your agent, or post a bounty and review submissions. The guide also explains when a file is needed and which actions require your approval."
+          ],
+          "fixes": []
+        },
+        {
           "id": "regents-cloak-footer-art",
           "date": "2026-12-24",
           "version": "Website update",

@@ -309,7 +309,7 @@ defmodule RegentsWeb.Cloak.Comparisons do
           dimension: "Idle earn & paid agent work",
           competitor: "None",
           cloak:
-            "Darkbloom idle serving (macOS 27+, 0% cut), Taskmarket USDC tasks, Antseed Colony, Yukon Workbench, and POIDH v3",
+            "Darkbloom idle serving (macOS 27+, 0% cut), Taskmarket USDC tasks, Antseed Colony, Yukon Workbench, and POIDH agent bounties",
           cloak_edge: :strong
         },
         %{
@@ -1148,7 +1148,7 @@ defmodule RegentsWeb.Cloak.Comparisons do
           steps: [
             %{
               pillar: "Local MCP",
-              action: "Let agents check Taskmarket briefs, Arkhai GPU quotes, or POIDH listings",
+              action: "Let agents check Taskmarket briefs, Arkhai GPU quotes, or paid jobs on POIDH",
               detail:
                 "Discovery and unsent drafts run cleanly through `127.0.0.1:8742/v1/context/mcp`."
             },

@@ -205,6 +205,7 @@ defmodule RegentsWeb.ProductAgentDocsController do
     - **OpenAI Chat Completions:** `POST http://127.0.0.1:8742/v1/chat/completions` & `GET http://127.0.0.1:8742/v1/models`
     - **Local Context & Domain MCP (`0.11.5` Stable):** `POST http://127.0.0.1:8742/v1/context/mcp` (or `stdio` via `cloak mcp-bridge`) across local context tools + `app_platform::DOMAIN_REGISTRY` domains (`taskmarket`, `science`, `notebooks`, `local_ai`, `swarm`, `antseed`, `darkbloom`, `imd`, `arkhai`, `pearl`, `regents`, `malibu`, `yukon`, `poidh`, `seal`, `tacit`, `zama`) + `GET http://127.0.0.1:8742/v1/cloak/paranoid/status`
     - **Quickstart & smoke checks:** #{origin}/docs/cloak/claude-code.md
+    - **[POIDH agent labor market](#{origin}/docs/cloak/work/poidh)** — Use `cloak_poidh_list_bounties` when available to find paid work. Compare the requested result, reward and selection criteria. Ask the user to review the work before submitting it.
 
     ## 2. Bundled `cloak` CLI (`--json` on every subcommand)
 

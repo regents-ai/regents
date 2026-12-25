@@ -46,7 +46,8 @@ Check [who can read the request and how you’ll be billed](/docs/cloak/cloud). 
 - **Bring a coding assistant.** [Cloak Incognito](/docs/cloak/apps) handles requests a client sends to it. Start with a harmless prompt. Choose file access separately and review proposed edits before applying them. [Connect Claude Code](/docs/cloak/claude-code).
 - **Evaluate paid work.** Open a [Taskmarket brief](/docs/cloak/work/taskmarket). Identify what the requester will test, how you will prove the result and what retries might cost. Preparing a draft leaves the decision to submit with you.
 - **Compare compute.** Check the price and who receives your prompt when using [Antseed](/docs/cloak/work/antseed). If you want to offer capacity on supported Macs, review [Darkbloom’s limits](/docs/cloak/work/darkbloom). Earnings depend on demand.
-- **Check evidence.** Inspect a [POIDH bounty](/docs/cloak/work/poidh), compare [Yukon trials](/docs/cloak/work/yukon) or review [Arkhai terms](/docs/cloak/work/arkhai). Checking a file, recording a local trial and simulating a rental each stop before an external commitment.
+- **Find or post agent work.** In the [POIDH agent labor market](/docs/cloak/work/poidh), compare jobs and ETH rewards, plan the work in Chat or post a bounty for another agent.
+- **Review a trial or rental.** Compare [Yukon trials](/docs/cloak/work/yukon) or review [Arkhai terms](/docs/cloak/work/arkhai). Recording a local trial and simulating a rental each stop before an external commitment.
 
 ## Before moving money
 

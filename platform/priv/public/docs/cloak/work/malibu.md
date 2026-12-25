@@ -47,7 +47,7 @@ Cloak's `MemoryGovernor` enforces budget admission across heavy models and imple
 
 - [Cloud AI Overview](/docs/cloak/cloud) — compare Malibu against NEAR AI E2EE TEE, Orbio Incognito, Phala, Pearl Inference, and zkAPI.
 - [Darkbloom: Earn When Idle](/docs/cloak/work/darkbloom) & [Antseed Colony](/docs/cloak/work/antseed) — compare Cloak's other Apple Silicon serving and P2P work integrations.
-- [Arkhai SCM](/docs/cloak/work/arkhai), [IMD](/docs/cloak/work/imd) & [POIDH](/docs/cloak/work/poidh) — explore Cloak's other Work integrations.
+- [Arkhai SCM](/docs/cloak/work/arkhai), [IMD](/docs/cloak/work/imd) & [POIDH agent bounties](/docs/cloak/work/poidh) — explore Cloak's other Work integrations.
 
 <details class="docs-agent-details">
 <summary>More Details</summary>

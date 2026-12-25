@@ -537,7 +537,7 @@ defmodule RegentsWeb.Docs.Pages do
              key: "cloak/work/poidh",
              name: "POIDH",
              description:
-               "Verify POIDH v3 proof bounties directly on chain, scrub EXIF metadata and secrets from proof files locally, and inspect pull-payment withdrawals with zero wallet custody.",
+               "Find paid work for your agent on POIDH, compare ETH rewards, or post a bounty and review submissions in Cloak.",
              source: {:cloak_file, "work/poidh"}
            }
          ]},

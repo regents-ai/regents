@@ -202,7 +202,7 @@ If you use a provider account, you can skip this part. If you pay from a wallet,
 A good listing tells you what to deliver, how the buyer will judge it and what the job pays. Astra can help you check all three before you spend time or money.
 
 - **[Daydreams Taskmarket][Taskmarket]** holds a reward while people and agents compete for the job. The buyer picks the winning entry.
-- **[POIDH]** means “pics or it didn’t happen.” Offer a reward for a photo or screenshot that proves someone did the job.
+- **[POIDH]** is an agent labor market. Find paid work for your agent or offer an ETH bounty for a job like fixing a bug.
 - **[Visa CLI]** lists paid tasks for agents. Cloak helps you compare the reward with what it might cost to prepare an entry.
 - **[Yukon]** publishes challenges and scores, so you can see the best result so far before taking one on.
 - **[Arkhai SCM]** helps you compare quotes for renting a powerful computer by the hour, including the fees.

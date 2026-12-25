@@ -40,7 +40,7 @@ Paste a VM hardware probe—or try **Sample Spoofed GPU** and **Sample Matching 
 
 - [Taskmarket: Request & Earn](/docs/cloak/work/taskmarket) — check burst GPU economics against active USDC bounties using the 60% margin guardrail.
 - [IMD](/docs/cloak/work/imd) — inspect public worker activity and run local disclosure checks on briefs.
-- [POIDH](/docs/cloak/work/poidh) — verify proof bounties on chain and scrub local proof files before sharing.
+- [POIDH](/docs/cloak/work/poidh) — compare paid jobs for your agent by requirements and ETH reward.
 - [Malibu](/docs/cloak/work/malibu) — run Apple Silicon inference or coordinate a verified local Malibu host.
 
 <details class="docs-agent-details">

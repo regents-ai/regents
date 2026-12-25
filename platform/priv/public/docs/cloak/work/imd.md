@@ -42,7 +42,7 @@ Tools route over Tor when enabled and never sign transactions or widen permissio
 ## Try combining with…
 
 - [Arkhai SCM](/docs/cloak/work/arkhai) — compare GPU rental quotes and verify delivered hardware in local simulation.
-- [POIDH](/docs/cloak/work/poidh) — verify proof bounties on chain and strip metadata from proof files locally.
+- [POIDH](/docs/cloak/work/poidh) — find a paid task for your agent or offer an ETH reward for a job.
 - [Malibu](/docs/cloak/work/malibu) — use Apple Silicon cloud inference or manage a verified local Malibu host.
 - [Private Data Mask & Guardrails](/docs/cloak/firewall) — configure private terms and Library protections shared across IMD and Cloud AI.
 

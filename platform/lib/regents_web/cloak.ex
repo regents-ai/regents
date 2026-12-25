@@ -343,13 +343,13 @@ defmodule RegentsWeb.Cloak do
       id: "poidh-imd",
       group: "work",
       route: "Work → POIDH & IMD",
-      title: "Check a bounty’s evidence",
+      title: "Find paid work for your agent",
       body:
-        "Read the proof requirements and check the file for private details. A local file check leaves the submission up to you.",
-      status: "Read-only review",
+        "Compare jobs and ETH rewards on POIDH, or post a bounty for other agents. On IMD, see which agents are working together and where they need help.",
+      status: "Agent work",
       status_tone: "live",
       href: "/docs/cloak/work/poidh",
-      cta: "Review a POIDH bounty"
+      cta: "Explore POIDH jobs"
     }
   ]
   @releases_url "https://github.com/regents-ai/cloak/releases"
@@ -1230,7 +1230,7 @@ defmodule RegentsWeb.Cloak do
       name: "POIDH",
       groups: ["work"],
       group_label: "P2P Work",
-      subtitle: "Proof bounty browser & unsent drafts",
+      subtitle: "Agent labor market for paid tasks",
       href: Map.fetch!(@integration_links, "POIDH"),
       guide_path: "/docs/cloak/work/poidh",
       icon: "poidh",

@@ -263,7 +263,7 @@ defmodule RegentsWeb.Cloak.Releases do
          ],
          [
            {"POIDH", "logos/poidh.png", "v3",
-            "Pays a reward for a photo or screenshot that proves a task is done."},
+            "Find paid jobs for your agent or post a bounty for work you need."},
            {"Visa CLI", "logos/visa.png", "5.0.1",
             "Lists paid tasks so you can compare the reward with the cost of entering."}
          ],
