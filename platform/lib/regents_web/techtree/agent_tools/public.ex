@@ -113,15 +113,15 @@ defmodule RegentsWeb.Techtree.AgentTools.Public do
            recommended_model: SkillsX402Promo.default_model_id(),
            recommended_effort: SkillsX402Promo.default_effort(),
            guidance:
-             "Ask which model this Skill will be used with most and pass it as preferred_model (with optional target_effort: low|medium|high). Default and recommended: gemini-4-neon (high effort). Supports frontier targets (gemini-4-neon, claude-opus-5-5, claude-fable-5-2, gpt-6.2-astra, gpt-6.2-sol) and latest open-weight checkpoints (inkling-2-mini, qwen4-35b-a3b / qwen4). Send classic 3-field cases, Skill2Env rubric cases ({prompt, checks}), OR bare skill_md with synthesize_env: true.",
-           effort_levels: ["low", "medium", "high"],
+             "Ask which model and effort level this Skill will be used with most and pass preferred_model + target_effort (none|default|low|medium|high|xhigh|persistent). Default and recommended: gemini-4-neon (high effort). Supports frontier targets (gemini-4-neon, claude-opus-5-5, claude-fable-5-2, gpt-6.3-astra, gpt-6.2-sol) and open-weight checkpoints (nemotron-3-nano:4b, inkling-2-mini, qwen3-4b, qwen3-14b, qwen4-35b-a3b / qwen4). Billing tiers follow the model strictly (small_model $1, mid_level $2, frontier $5; 50% off extra effort variants on the same model and frozen suite).",
+           effort_levels: ["none", "default", "low", "medium", "high", "xhigh", "persistent"],
            input_modes: %{
              json_inline:
                "POST JSON with skill_md + cases[] (>= 3 classic {prompt, answer, wrong} or Skill2Env rubric {prompt, checks}) + preferred_model + optional target_effort, repo_url (Repo2RLEnv), traces (NeMo-Relay), collateral_urls.",
              skill_only_skill2env:
                "POST JSON with bare skill_md + synthesize_env: true (+ optional repo_url / traces) so Techtree auto-synthesizes and qualifies Initial Env via Skill2Env (oracle=1.0, nop=0.0) and freezes frozen_final before optimization.",
              adoption_gate_inline:
-               "POST JSON with mode: \"adoption_gate\", gate_tier (standard $1 | extended $3 | deep $5), current_skill_md, proposed_skill_md, target_model, target_harness, and optional cases (with kind: \"intervene\" | \"back_off\"). Returns honest adoption_gate_v1 verdict, worst-case regression beside average gain, rollback command, and decision record.",
+               "POST JSON to /api/v1/techtree/skills/check (dry_run: true at $0 first, or dry_run: false to run) with current_skill_md, proposed_skill_md, target_model, target_effort, target_harness, optional target_tiers, and optional cases (kind: \"intervene\" | \"back_off\"). Returns honest adoption_gate_v1 verdict, worst-case regression beside average gain, rollback command, and skill_variant_bundle_v1 deliverables.",
              tar_gz_base64:
                "POST JSON with material_archive_base64 (.tar.gz <= 5 MiB) containing SKILL.md + cases/*.json (or env_request.json / PROPOSED_SKILL.md + adoption_gate_request.json) + optional traces/*.jsonl and references/."
            },
@@ -129,10 +129,14 @@ defmodule RegentsWeb.Techtree.AgentTools.Public do
              schema_version: Regents.Techtree.Factory.AdoptionGate.schema_version(),
              verdicts: Regents.Techtree.Factory.AdoptionGate.valid_verdicts(),
              pricing_tiers: %{
-               standard: "$1.00",
-               extended: "$3.00",
-               deep: "$5.00"
+               small_model: "$1.00",
+               mid_level: "$2.00",
+               frontier: "$5.00"
              },
+             extra_effort_same_model_discount: "50%",
+             effort_never_downgrades_tier: true,
+             check_endpoint: origin <> "/api/v1/techtree/skills/check",
+             audit_endpoint: origin <> "/api/v1/techtree/skills/audit",
              supported_harnesses: Regents.Techtree.Factory.AdoptionGate.supported_harnesses()
            },
            coupled_env_deliverables: %{

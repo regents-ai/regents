@@ -5409,11 +5409,13 @@
                   "target_effort": {
                     "type": "string",
                     "enum": [
+                      "none",
+                      "default",
                       "low",
                       "medium",
                       "high",
                       "xhigh",
-                      "max"
+                      "persistent"
                     ]
                   },
                   "title": {
@@ -5477,6 +5479,22 @@
               }
             }
           }
+        },
+        "x-payment-info": {
+          "intent": "charge",
+          "amount": "10.00",
+          "currency": "USD",
+          "methods": [
+            "stripe",
+            "tempo",
+            "base_x402"
+          ],
+          "soundness_contract": {
+            "oracle_reward": 1.0,
+            "nop_reward": 0.0,
+            "max_tamper_passes": 0
+          },
+          "description": "Environment Uplift (Harbor, OpenEnv, or Verifiers) with soundness verification (oracle=1.0, nop=0.0, 0 tamper passes) across Base x402, Tempo MPP, Stripe MPP SPT, or Stripe Checkout."
         }
       }
     },
@@ -5560,11 +5578,13 @@
                   "target_effort": {
                     "type": "string",
                     "enum": [
+                      "none",
+                      "default",
                       "low",
                       "medium",
                       "high",
                       "xhigh",
-                      "max"
+                      "persistent"
                     ]
                   },
                   "title": {
@@ -5628,6 +5648,16 @@
               }
             }
           }
+        },
+        "x-payment-info": {
+          "intent": "charge",
+          "amount": "10.00",
+          "currency": "USD",
+          "methods": [
+            "base_x402"
+          ],
+          "network": "eip155:8453",
+          "description": "x402 v2 exact USDC payment on Base Mainnet for Environment Uplift (purl / @x402/fetch)."
         }
       }
     },
@@ -5711,11 +5741,13 @@
                   "target_effort": {
                     "type": "string",
                     "enum": [
+                      "none",
+                      "default",
                       "low",
                       "medium",
                       "high",
                       "xhigh",
-                      "max"
+                      "persistent"
                     ]
                   },
                   "title": {
@@ -5779,6 +5811,16 @@
               }
             }
           }
+        },
+        "x-payment-info": {
+          "intent": "charge",
+          "amount": "10.00",
+          "currency": "USD",
+          "methods": [
+            "stripe",
+            "tempo"
+          ],
+          "description": "MPP charge for Environment Uplift supporting Stripe Shared Payment Tokens (method=\"stripe\", npx @stripe/link-cli mpp pay) and Tempo Mainnet USDC.e (tempo request)."
         }
       }
     },
@@ -5862,11 +5904,13 @@
                   "target_effort": {
                     "type": "string",
                     "enum": [
+                      "none",
+                      "default",
                       "low",
                       "medium",
                       "high",
                       "xhigh",
-                      "max"
+                      "persistent"
                     ]
                   },
                   "title": {
@@ -5919,6 +5963,15 @@
               }
             }
           }
+        },
+        "x-payment-info": {
+          "intent": "charge",
+          "amount": "10.00",
+          "currency": "USD",
+          "methods": [
+            "stripe_checkout"
+          ],
+          "description": "Hosted Stripe Checkout session for Environment Uplift (card, Apple Pay, or Link)."
         }
       }
     },
@@ -6117,6 +6170,73 @@
           },
           "402": {
             "description": "Payment Required with WWW-Authenticate: Payment (Stripe SPT & Tempo) and PAYMENT-REQUIRED (Base x402) challenges"
+          }
+        }
+      }
+    },
+    "/api/v1/techtree/skills/audit": {
+      "get": {
+        "operationId": "getTechtreeSkillsAudit",
+        "summary": "Query Techtree's public 3-tier Adoption Gate Audit across skills.sh and Regents Dogfood skills",
+        "parameters": [
+          {
+            "name": "source",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "skills_sh",
+                "regents_dogfood"
+              ]
+            }
+          },
+          {
+            "name": "tier",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "frontier",
+                "mid_level",
+                "small_model"
+              ]
+            }
+          },
+          {
+            "name": "verdict",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "adopt_skill_patch",
+                "keep_current_skill",
+                "graduate_to_environment_check",
+                "inconclusive"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Filtered 3-tier Adoption Gate audit records with mean gain beside worst-case regression and Skill Diet diagnostics",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
           }
         }
       }
