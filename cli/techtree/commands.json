@@ -600,7 +600,7 @@
           "field": "material_sha256",
           "type": "string",
           "required": false,
-          "description": "Optional fail-closed SHA-256 hex digest."
+          "description": "Optional verified SHA-256 hex digest (blocks mismatched uploads)."
         },
         {
           "field": "preferred_model",
@@ -826,7 +826,7 @@
           "field": "material_sha256",
           "type": "string",
           "required": false,
-          "description": "Optional fail-closed SHA-256 hex digest."
+          "description": "Optional verified SHA-256 hex digest (blocks mismatched uploads)."
         },
         {
           "field": "preferred_model",
