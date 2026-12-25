@@ -1,7 +1,10 @@
 import type {IslandRenderer} from "../canvas_island"
+import {showingTheme, type Theme} from "../theme"
 import {setupCubes} from "./blocks"
 import {program} from "./program"
 import {cloak, regents} from "./shaders"
+
+export type FooterRenderer = IslandRenderer & {theme: Theme}
 
 const triangle = `
 void main() {
@@ -25,9 +28,10 @@ const features = ["Personal agents", "Local AI", "Private cloud", "P2P serving",
 async function lettering(isCloak: boolean) {
   const fonts = [
     new FontFace("FooterGeist", "url(/fonts/cloak/Geist-SemiBold.woff2)"),
-    new FontFace("FooterMono", "url(/fonts/regent-ui/GeistMono-Regular.woff2)"),
+    isCloak
+      ? new FontFace("FooterPixel", "url(/fonts/cloak/GeistPixel-Square.woff2)")
+      : new FontFace("FooterMono", "url(/fonts/regent-ui/GeistMono-Regular.woff2)"),
   ]
-  if (isCloak) fonts.push(new FontFace("FooterPixel", "url(/fonts/cloak/GeistPixel-Square.woff2)"))
   await Promise.all(fonts.map((face) => face.load()))
   const atlas = document.createElement("canvas")
   atlas.width = isCloak ? 2048 : 1024
@@ -55,7 +59,6 @@ async function lettering(isCloak: boolean) {
     print("Cloak", "FooterGeist", 696, 0, 570, -32, 1910)
     features.forEach((title, i) => {
       print(title.toUpperCase(), "FooterPixel", 142, 24, 768 + i * 142, 3, 1900)
-      print("0" + (i + 1) + " / 05", "FooterMono", 95, 20 + i * 400, 1500, 0, 373)
     })
   } else {
     products.forEach(([title, cap], i) => {
@@ -84,7 +87,7 @@ export async function loadArt(
   size: readonly [number, number],
   lost: () => void,
   isCloak: boolean,
-): Promise<IslandRenderer> {
+): Promise<FooterRenderer> {
   const gl = canvas.getContext("webgl2", {
     alpha: false,
     antialias: isCloak,
@@ -112,6 +115,7 @@ export async function loadArt(
   resize(...size)
   canvas.addEventListener("webglcontextlost", lost)
   return {
+    theme: isCloak ? showingTheme() : "dark",
     resize,
     step() {
       const now = performance.now()
@@ -120,12 +124,12 @@ export async function loadArt(
       previous = now
       return !paused
     },
-    present() {
+    present(this: FooterRenderer) {
       const small = canvas.width < canvas.height
       gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight)
       gl.disable(gl.DEPTH_TEST)
       gl.bindVertexArray(null)
-      background.use(time, small)
+      background.use(time, small, this.theme === "light")
       gl.drawArrays(gl.TRIANGLES, 0, 3)
       cubes?.draw(time, small)
     },

@@ -1,4 +1,6 @@
 import {createCanvasIsland, type CanvasIslandController} from "../canvas_island"
+import type {FooterRenderer} from "../footer_art/renderer"
+import {watchTheme} from "../theme"
 import type {Hook} from "../hook_composition"
 
 type FooterHook = {el: HTMLElement; art?: CanvasIslandController}
@@ -7,7 +9,7 @@ export const FooterArt: Hook = {
   mounted(this: FooterHook) {
     const root = this.el
     const cloak = root.dataset.footerArt === "cloak"
-    this.art = createCanvasIsland(
+    this.art = createCanvasIsland<FooterRenderer>(
       root,
       {supportsWebGpu: () => typeof WebGL2RenderingContext !== "undefined"},
       {
@@ -29,7 +31,17 @@ export const FooterArt: Hook = {
             island.nudge()
           }
           control.addEventListener("click", toggle)
-          return () => control.removeEventListener("click", toggle)
+          const unwatch = cloak && watchTheme((theme) => {
+            const renderer = island.renderer()
+            if (renderer) {
+              renderer.theme = theme
+              island.nudge()
+            }
+          })
+          return () => {
+            if (unwatch) unwatch()
+            control.removeEventListener("click", toggle)
+          }
         },
       },
     )

@@ -868,19 +868,34 @@ defmodule RegentsWeb.Components.Marketing do
         phx-mounted={JS.ignore_attributes(["data-art-ready", "data-paused"])}
         phx-update="ignore"
       >
-        <picture>
-          <source media="(max-width: 751px)" srcset={~p"/images/footer/#{@current <> "-mobile.jpg"}"} />
+        <div
+          :if={@current == "regents"}
+          class="footer__panels"
+          role="img"
+          aria-label="Regents — Techtree, Cloak, Regents Mobile, Autolaunch, Patchbay, Keyfleet and SIWA"
+        >
+          <img
+            :for={panel <- ~w(regents techtree cloak mobile)}
+            loading="lazy"
+            decoding="async"
+            src={~p"/images/footer/#{"panel-" <> panel <> ".webp"}"}
+            alt=""
+          />
+        </div>
+        <picture
+          :for={theme <- ~w(dark light)}
+          :if={@current == "cloak"}
+          data-poster={theme}
+        >
+          <source
+            media="(max-width: 751px)"
+            srcset={~p"/images/footer/#{"cloak-" <> theme <> "-mobile.webp"}"}
+          />
           <img
             loading="lazy"
             decoding="async"
-            src={~p"/images/footer/#{@current <> ".jpg"}"}
-            alt={
-              if @current == "cloak",
-                do:
-                  "Cloak — personal agents, local AI, private cloud, P2P serving and private payments",
-                else:
-                  "Regents — Techtree, Cloak, Regents Mobile, Autolaunch, Patchbay, Keyfleet and SIWA"
-            }
+            src={~p"/images/footer/#{"cloak-" <> theme <> ".webp"}"}
+            alt="Cloak — personal agents, local AI, private cloud, P2P serving and private payments"
           />
         </picture>
         <canvas aria-hidden="true"></canvas>

@@ -4,6 +4,8 @@ uniform float t;
 uniform sampler2D ink;
 uniform vec2 size;
 uniform bool mobile;
+// Platform --color-bg in sRGB. The Regents strip always uses the dark stock.
+const vec3 darkPaper=vec3(11.)/255.;
 const float PI=3.14159265,TAU=6.2831853;
 float sat(float a){return clamp(a,0.,1.);}
 float sq(float x){return x*x;}
@@ -82,7 +84,7 @@ vec3 plasma(vec2 p,float h){
  col=mix(col,vec3(1.0,.635,.18),smoothstep(.61,.79,shade));
  col=mix(col,vec3(1.,.975,.745),smoothstep(.75,1.,shade));
  float a=smoothstep(.03,.58,z);
- vec3 c=tile(vec3(.012,.01,.02),col*(.26+.74*z),fract(p*39.)-.5,a,.60);
+ vec3 c=tile(darkPaper,col*(.26+.74*z),fract(p*39.)-.5,a,.60);
  return mix(c,vec3(1.),signet(p,.082,aa));
 }
 // The stems and every layer of petals flex about their own growing tips.
@@ -166,7 +168,7 @@ vec3 moth(vec2 p,float h){
  vec2 n=vec2(cos(h),sin(h));
  float go=.035+.135*sin(2.*h);
  float k=mist(p*2.61+2.*n);
- vec3 bg=mix(vec3(.018,.016,.038),vec3(.25,.168,.417),k*k);
+ vec3 bg=mix(darkPaper,vec3(.25,.168,.417),k*k);
  bg+=vec3(.199,.09,.294)*bell(length(p+vec2(.066,.087)),.43);
  float num=37.;
  vec2 pixel=(floor(p*num)+.5)/num;
@@ -230,7 +232,7 @@ vec3 auction(vec2 p,float h){
  vec3 neon=mix(vec3(.25,.038,1.),vec3(1.,.02,.097),smoothstep(.0,.53,luminance));
  neon=mix(neon,vec3(1.,.48,.008),smoothstep(.41,1.,luminance));
  neon+=vec3(.07,.36,.08)*hot*luminance;
- return mix(vec3(.021,.012,.032)+vec3(.511,.039,.18)*.55*bell(d,.044),neon,fillShape(d-.005));
+ return mix(darkPaper+vec3(.511,.039,.18)*.55*bell(d,.044),neon,fillShape(d-.005));
 }
 vec3 conversation(vec2 p,float h){
  vec2 q=(floor(p*51.)+.5)/51.*1.139;
@@ -274,7 +276,7 @@ vec3 fleet(vec2 p,float h){
  c+=vec3(1.,.87,.69)*bell(v.y/width+.52,.13)*spec;
  c+=vec3(.19,.068,.006)*bell(v.y/width,.57);
  float dotR=length(q);
- vec3 bg=vec3(.033,.017,.013)+vec3(.18,.033,.01)*bell(d,.06);
+ vec3 bg=darkPaper+vec3(.18,.033,.01)*bell(d,.06);
  bg+=vec3(.36,.15,.02)*bell(dotR-.084,.001);
  bg+=vec3(1.,.41,.071)*bell(length(q-.084*vec2(cos(5.*h),sin(5.*h))),.013);
  return mix(bg,c,fillShape(d));
@@ -312,9 +314,11 @@ void main(){
  vec2 panels=mobile?vec2(2.,2.):vec2(4.,1.);
  vec2 cell=floor(uv*panels);
  int col=int(cell.x+2.*cell.y);
- float w=size.x/panels.x;
- float height=size.y/(panels.y*w);
- vec2 pt=fract(uv*panels)*vec2(1.,height);
+ // One art unit stays 9/16 of the panel height. Wider panels gain paper on both sides.
+ float height=16./9.;
+ float w=size.y/(panels.y*height);
+ vec2 pt=fract(uv*panels)*size/(panels*w);
+ pt.x+=.5*(1.-size.x/(panels.x*w));
  aa=.68/w;
  vec2 p=vec2(pt.x-.50,.456*height-pt.y);
  // Phase-shifted tile wipes keep three panels readable during each change.
@@ -343,14 +347,14 @@ void main(){
  vec3 fg=white?vec3(.048,.053,.081):vec3(.99,.98,.965);
  vec3 accent[8]=vec3[8](vec3(1.),vec3(.005,.42,.23),vec3(.84,.72,1.),vec3(.45,.176,.853),
     vec3(1.,.374,.019),vec3(.041,.183,.72),vec3(1.,.413,.068),vec3(.048,.175,.209));
- float fade=smoothstep(.47,.683,abs(p.y));
- vec3 bg[8]=vec3[8](vec3(.012,.009,.017),paper,vec3(.028,.02,.065),vec3(.99,.975,1.),
-    vec3(.017,.01,.024),vec3(.944,.966,1.),vec3(.03,.016,.01),vec3(.851,.922,.912));
- c=mix(c,bg[id],fade);
+ float fade=max(smoothstep(.47,.683,abs(p.y)),smoothstep(.478,.54,abs(p.x)));
+ vec3 bg[8]=vec3[8](darkPaper,paper,darkPaper,vec3(.99,.975,1.),
+    darkPaper,vec3(.944,.966,1.),darkPaper,vec3(.851,.922,.912));
  c=mix(c,accent[id],.97*(1.-mask));
- c+=grain(floor(gl_FragCoord.xy))*(white?.022:.036);
+ c+=grain(floor(gl_FragCoord.xy))*(white?.022:.027);
+ c=mix(c,bg[id],fade);
  float txt=pt.y-height+.329;
- if(txt>=0.&&txt<.25){
+ if(txt>=0.&&txt<.25&&pt.x>=0.&&pt.x<1.){
     vec2 st=vec2(pt.x,(float(id)+4.*txt)*.1);
     vec4 a=textureLod(ink,st,0.);
     c=mix(c,mix(fg,accent[id],smoothstep(.156,.176,txt)*.84),a.a*mask);
@@ -363,6 +367,16 @@ void main(){
 `
 
 export const cloak = `out vec4 frag;
+uniform bool light;
+const vec3 lightPaper=vec3(246.,244.,234.)/255.;
+// Denser inks keep the pixel type legible against the warm light surface.
+vec3 pigment(int id){
+ if(id==0)return vec3(.395,.182,.666);
+ if(id==1)return vec3(.184,.386,.054);
+ if(id==2)return vec3(.018,.347,.606);
+ if(id==3)return vec3(.678,.185,.069);
+ return vec3(.012,.389,.391);
+}
 vec3 tint(int id){
  if(id==0)return vec3(.77,.57,1.);
  if(id==1)return vec3(.72,1.,.162);
@@ -381,52 +395,45 @@ void main(){
  int id=int(t/3.),next=(id+1)%5;
  float go=smoothstep(1.73,2.92,clock);
  vec3 accent=mix(tint(id),tint(next),go);
+ vec3 pigmentColor=light?mix(pigment(id),pigment(next),go):accent;
  float scale=mobile?size.x*.71:size.y*.932;
  vec2 at=mobile?vec2(.5,.611):vec2(.724,.515);
  vec2 q=(uv-at)*size/scale;
- float aa=1./scale;
  float r=length(q);
  float turn=atan(q.y,q.x);
- vec3 c=vec3(.019,.02,.028)+.029*grain(floor(gl_FragCoord.xy));
+ vec3 c=light?lightPaper:darkPaper;
  float wave=sin(go*PI);
  float rad=.451+.046*sin(3.*turn-k)+.032*cos(5.*turn+2.*k);
  float halo=bell(r,.461)*(.79+.21*rise(2.*turn+3.*k));
  vec2 grid=fract(q*68.)-.5;
  float moire=smoothstep(.23,.42,r)*(1.-smoothstep(.38,.74,r));
  float cells=bell(length(grid),.116)*moire*rise(3.*turn-2.*k+28.*r);
- c+=accent*accent*(halo*.176+.046*bell(r-rad,.116)*wave+.36*cells);
- c+=accent*wave*(.13*bell(r-rad,.003)*rise(turn*23.-2.*k)+.017*bell(r*.7,.53));
- // Static name, changeable feature lines, and five indicators for the five forms.
+ // Confine the halo and grain to the sculpture so the outer edge meets the page exactly.
+ vec2 edge=min(uv,1.-uv)*size/scale;
+ float coverage=smoothstep(.0,.17,min(edge.x,edge.y))*(1.-smoothstep(.48,.78,r));
+ float glow=halo*.176+.046*bell(r-rad,.116)*wave+.36*cells;
+ float pulse=wave*(.13*bell(r-rad,.003)*rise(turn*23.-2.*k)+.017*bell(r*.7,.53));
+ vec3 aura=light?(pigmentColor-lightPaper)*(glow*.82+pulse):accent*(accent*glow+pulse);
+ c+=coverage*(aura+.024*grain(floor(gl_FragCoord.xy)));
+ // Wordmark and changing feature line.
  float origin=mobile?.064:.056;
- float baseline=mobile?.69:.306;
+ float baseline=mobile?.715:.335;
  float unit=mobile?.61:.369;
  vec2 local=(xy-vec2(origin,baseline))*size/(unit*size.x);
- c=mix(c,vec3(.985,.985,.967),plane(local*vec2(1.,2048./626.),vec2(0),vec2(2048,626)));
+ c=mix(c,light?vec3(.086):vec3(.985,.985,.967),plane(local*vec2(1.,2048./626.),vec2(0),vec2(2048,626)));
  float v=(clock-2.31)*1.61+local.x*.34-.155;
  float lift=(1.-smoothstep(.0,.33,abs(v)))*.023;
  float iy=768.+float(v<0.?id:next)*142.;
  float label=plane((local-vec2(0.,.366+lift))*vec2(1.,2048./140.),vec2(0.,iy-119.),vec2(2048,140));
- c=mix(c,accent,label*smoothstep(.0,.22,abs(v)));
+ c=mix(c,pigmentColor,label*smoothstep(.0,.22,abs(v)));
  float unitY=size.x/size.y;
  vec2 mark=vec2(xy.x-origin-.025,((mobile?.071:.114)-xy.y)/unitY);
  float logo=signet(mark,mobile?.016:.0102,.67/size.x);
- c=mix(c,accent,logo);
+ c=mix(c,pigmentColor,logo);
  vec2 codeCenter=mobile?vec2(.838,.069):vec2(.358,.114);
  float readout=clock<2.31?float(id):float(next);
  float code=tickCode((xy-codeCenter)/(mobile?vec2(.18,.029):vec2(.069,.047)),readout+3.);
- c=mix(c,accent,code*.91);
- vec2 info=(xy-vec2(origin,mobile?.924:.865))*size/(size.x*(mobile?.78:.36));
- vec2 idx=info*vec2(5.12,2048./125.);
- c=mix(c,vec3(.917,.91,.936),plane(idx,vec2(readout*400.,1396),vec2(400.,125.)));
- float h=info.x-.241;
- if(h>0.&&h<.72){
-  float j=floor(h/.144);
-  float len=mod(h,.144);
-  float beat=mod(t+15.69-3.*j,15.);
-  float track=step(len,.126)*step(abs(info.y-.029),.0039);
-  float on=(beat<3.&&len<beat/3.*.126)?1.:0.;
-  c=mix(c,mix(vec3(.21,.20,.237),accent,beat<3.?.42+.58*on:0.),track);
- }
+ c=mix(c,pigmentColor,code*.91);
  frag=vec4(c,1.);
 }
 `

@@ -19,13 +19,15 @@ export function program(gl: WebGL2RenderingContext, vertex: string, fragment: st
   }
   const stamp = gl.getUniformLocation(handle, "t")
   const dims = gl.getUniformLocation(handle, "size")
+  const light = gl.getUniformLocation(handle, "light")
   const narrow = gl.getUniformLocation(handle, "mobile")
   return {
-    use(time: number, small: boolean) {
+    use(time: number, small: boolean, lightMode = false) {
       gl.useProgram(handle)
       gl.uniform1f(stamp, time)
       gl.uniform2f(dims, gl.drawingBufferWidth, gl.drawingBufferHeight)
       gl.uniform1i(narrow, Number(small))
+      if (light) gl.uniform1i(light, Number(lightMode))
     },
     dispose() {
       gl.deleteProgram(handle)

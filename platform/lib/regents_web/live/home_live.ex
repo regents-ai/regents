@@ -556,9 +556,8 @@ defmodule RegentsWeb.HomeLive do
               </li>
             </ul>
           </section>
-
-          <Marketing.footer current="regents" huge="Regents" art />
         </div>
+        <Marketing.footer current="regents" huge="Regents" art />
       </main>
 
       <Marketing.agent_tools_dialog />

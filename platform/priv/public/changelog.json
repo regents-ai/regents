@@ -11,6 +11,7 @@
           "title": "Explore Regents and Cloak in motion",
           "summary": "The home page cycles through seven apps. On the Cloak page, the crown transforms into symbols for local AI, private cloud, peer-to-peer serving and private payments.",
           "improvements": [
+            "The four home page panels now reach the edges of the screen. Cloak follows your light or dark theme without a counter or progress bar.",
             "Pause either animation with the control in the corner. Turn on reduced motion on your device to see a still image instead."
           ],
           "fixes": []

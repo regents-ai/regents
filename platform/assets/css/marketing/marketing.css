@@ -559,17 +559,56 @@
     text-decoration: none;
     transition: color var(--duration-fast) var(--ease-out);
   }
+  /* Only the artwork goes edge to edge. Its height still follows the page frame. */
+  #marketing-home .footer__top,
+  #marketing-home .footer__legal,
+  #marketing-home .footer__art::before {
+    inline-size: calc(var(--measure) - 2 * var(--bar-pad));
+    margin-inline: auto;
+  }
+  #marketing-home .footer__art::before {
+    content: "";
+    display: block;
+    aspect-ratio: 9 / 4;
+  }
   .footer__art {
     position: relative;
     margin-block-start: var(--space-4);
+  }
+  .footer__art[data-footer-art="cloak"] {
     aspect-ratio: 9 / 4;
   }
-  .footer__art img,
+  .footer__panels,
+  .footer__art picture,
   .footer__art canvas {
     position: absolute;
     inset: 0;
     inline-size: 100%;
     block-size: 100%;
+  }
+  .footer__panels {
+    display: grid;
+    grid-template: 100% / repeat(4, 25%);
+  }
+  .footer__art img {
+    display: block;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+  }
+  :scope[data-theme="light"] .footer__art [data-poster="dark"],
+  :scope[data-theme="dark"] .footer__art [data-poster="light"] {
+    display: none;
+  }
+  @media (prefers-color-scheme: light) {
+    :scope:not([data-theme]) .footer__art [data-poster="dark"] {
+      display: none;
+    }
+  }
+  @media (prefers-color-scheme: dark) {
+    :scope:not([data-theme]) .footer__art [data-poster="light"] {
+      display: none;
+    }
   }
   .footer__art canvas {
     visibility: hidden;
@@ -615,8 +654,11 @@
     }
   }
   @media (max-width: 751px) {
-    .footer__art {
+    #marketing-home .footer__art::before {
       aspect-ratio: 9 / 16;
+    }
+    .footer__panels {
+      grid-template: repeat(2, 50%) / repeat(2, 50%);
     }
     .footer__art[data-footer-art="cloak"] {
       aspect-ratio: 4 / 5;
