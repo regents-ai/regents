@@ -681,11 +681,14 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
   defp build_profile_map(tier, model, effort, harness, skill_slug) do
     variant_id = skill_variant_id(skill_slug, model, effort)
 
+    safe_harness =
+      if is_binary(harness) and String.trim(harness) != "", do: harness, else: "claude-code"
+
     %{
       "tier" => tier,
       "model" => model,
       "effort" => effort,
-      "harness" => to_string(harness),
+      "harness" => safe_harness,
       "variant_id" => variant_id,
       "output_path" => "variants/#{variant_id}/SKILL.md"
     }
@@ -767,8 +770,8 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
 
   defp expand_requested_tiers(_), do: ["frontier"]
 
-  defp normalize_tier_alias(raw) do
-    case raw |> to_string() |> String.trim() |> String.downcase() do
+  defp normalize_tier_alias(raw) when is_binary(raw) do
+    case raw |> String.trim() |> String.downcase() do
       "mid-level" -> "mid_level"
       "small-model" -> "small_model"
       "small" -> "small_model"
@@ -776,6 +779,8 @@ defmodule Regents.Techtree.Factory.SkillsX402Promo do
       other -> other
     end
   end
+
+  defp normalize_tier_alias(_), do: ""
 
   defp tier_default_profile(tier_id, harness, skill_slug) do
     tier = Map.fetch!(@tiers_by_id, tier_id)

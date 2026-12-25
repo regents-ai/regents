@@ -1185,11 +1185,10 @@ defmodule Regents.Techtree.Factory.AdoptionGate do
   `current_skill_md`, `proposed_skill_md`, and optional `cases_json` for the
   Adoption Gate studio. Never mutates state or calls external APIs.
   """
-  @spec preview_gate(String.t() | nil, String.t() | nil, String.t() | nil, String.t() | nil) ::
-          map()
+  @spec preview_gate(term(), term(), term(), String.t() | nil) :: map()
   def preview_gate(current_md, proposed_md, cases_json \\ nil, gate_tier \\ "standard") do
-    current = to_string(current_md || "")
-    proposed = to_string(proposed_md || "")
+    current = if is_binary(current_md), do: current_md, else: ""
+    proposed = if is_binary(proposed_md), do: proposed_md, else: ""
     curr_preview = SkillPreview.analyze(current)
     prop_preview = SkillPreview.analyze(proposed)
 

@@ -336,7 +336,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
   """
   def check_skill(conn, params) when is_map(params) do
     payment_submission = extract_payment(conn, params)
-    rail = params |> Map.get("rail") |> to_string() |> String.trim() |> String.downcase()
+    rail = params |> Map.get("rail") |> binary_or_empty() |> String.trim() |> String.downcase()
     tier = skill_check_tier(params)
     dry_run? = skill_check_dry_run?(params, payment_submission, rail)
 
@@ -518,7 +518,7 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
   defp skill_check_tier(params) do
     raw = params["depth"] || params["gate_tier"]
 
-    case raw && raw |> to_string() |> String.trim() |> String.downcase() do
+    case raw |> binary_or_empty() |> String.trim() |> String.downcase() do
       "quick" -> "standard"
       "standard" -> if(Map.has_key?(params, "depth"), do: "extended", else: "standard")
       "extended" -> "extended"
@@ -526,6 +526,9 @@ defmodule RegentsWeb.Techtree.SkillsX402Controller do
       _ -> "standard"
     end
   end
+
+  defp binary_or_empty(value) when is_binary(value), do: value
+  defp binary_or_empty(_value), do: ""
 
   defp depth_label_for_tier("extended"), do: "standard"
   defp depth_label_for_tier("deep"), do: "deep"
