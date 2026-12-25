@@ -532,7 +532,7 @@ config :regents, RegentsWeb.Keyfleet.FeedController, max_open: 200, keep_alive_m
 config :regents, Oban,
   repo: Regents.Repo,
   prefix: "regents_app",
-  notifier: Oban.Notifiers.Postgres,
+  notifier: Oban.Notifiers.PG,
   queues: [
     default: 1,
     siwa_leases: 1,

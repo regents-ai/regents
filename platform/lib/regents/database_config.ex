@@ -4,13 +4,15 @@ defmodule Regents.DatabaseConfig do
   @cluster_id "dzx6qo6xqzvojpv5"
   @cluster_name "regents-platform-prod"
   @production_database_host "direct.dzx6qo6xqzvojpv5.flympg.net"
+  @production_pgbouncer_host "pgbouncer.dzx6qo6xqzvojpv5.flympg.net"
   # Superseded identities refused in production configuration: the legacy
   # platform application and the retired rehearsal cluster.
   @production_identities ["platform-phx", "regents-pg-test", "nvwq9ozp9ye03kl1"]
-  @production_hosts [@production_database_host]
+  @production_hosts [@production_database_host, @production_pgbouncer_host]
+  @production_direct_hosts [@production_database_host]
   @staging_hosts ["regents-staging-db.flycast", "regents-staging-db.internal"]
   # The staging role can never reach production, so its refusals name production's
-  # cluster, database host, and web application wherever they could appear in a
+  # cluster, database hosts, and web application wherever they could appear in a
   # URL -- host, database, or credentials -- not only as the hostname the
   # allowlist already rejects. These terms are staging's alone: production runs as
   # the Fly application regents-sh-web, so refusing that name on the production
@@ -18,6 +20,7 @@ defmodule Regents.DatabaseConfig do
   @staging_refusals [
     @cluster_id,
     @production_database_host,
+    @production_pgbouncer_host,
     "regents-sh-web" | @production_identities
   ]
   # The read-only venue's one login. The live database holds it to reading a short
@@ -75,12 +78,15 @@ defmodule Regents.DatabaseConfig do
   @doc """
   The connection the site's listeners share (`Regents.SharedChanges`): the
   repository's own login and address, one connection rather than a pool, named
-  in pg_stat_activity.
+  in pg_stat_activity. When the repository connects through PgBouncer
+  (`pgbouncer.*`), listeners connect directly to the sibling `direct.*` host
+  (with matching TLS SNI) so `LISTEN`/`NOTIFY` always holds a dedicated session.
   """
   def notifications_config(repo_config) do
     repo_config
     |> Keyword.drop([:name, :pool, :pool_size, :prepare, :parameters])
     |> connection_keys()
+    |> direct_notifications_host()
     |> Keyword.merge(auto_reconnect: true, parameters: [application_name: "regents-listen"])
   end
 
@@ -92,11 +98,45 @@ defmodule Regents.DatabaseConfig do
     end
   end
 
+  defp direct_notifications_host(options) do
+    case Keyword.get(options, :hostname) do
+      hostname when is_binary(hostname) ->
+        maybe_rewrite_pgbouncer_host(options, String.downcase(hostname))
+
+      _other ->
+        options
+    end
+  end
+
+  defp maybe_rewrite_pgbouncer_host(options, "pgbouncer." <> rest) do
+    direct_host = "direct." <> rest
+
+    options
+    |> Keyword.put(:hostname, direct_host)
+    |> update_ssl_sni(direct_host)
+  end
+
+  defp maybe_rewrite_pgbouncer_host(options, _hostname), do: options
+
+  defp update_ssl_sni(options, host) do
+    case Keyword.get(options, :ssl) do
+      ssl when is_list(ssl) ->
+        Keyword.put(
+          options,
+          :ssl,
+          Keyword.put(ssl, :server_name_indication, String.to_charlist(host))
+        )
+
+      _other ->
+        options
+    end
+  end
+
   def release_config! do
     case deployment_role!() do
       :production ->
         require_production_target!()
-        database_url!("DATABASE_DIRECT_URL", @production_hosts, @production_identities)
+        database_url!("DATABASE_DIRECT_URL", @production_direct_hosts, @production_identities)
 
       :staging ->
         database_url!("DATABASE_DIRECT_URL", @staging_hosts, @staging_refusals)
@@ -107,19 +147,27 @@ defmodule Regents.DatabaseConfig do
   end
 
   # The serving connections share one database with every other site, so each
-  # names itself in pg_stat_activity, keeps connection details out of its errors,
-  # and gives up on a statement, a lock wait or an idle open transaction before it
-  # can stall anyone else. Release commands connect with none of these limits.
+  # names itself in pg_stat_activity and keeps connection details out of its
+  # errors. Direct Postgres connections also enforce startup timeouts; Fly
+  # Managed Postgres PgBouncer rejects GUC startup parameters with 08P01 while
+  # forwarding `application_name`. Release commands connect with none of these.
   defp serving(options, pool_size) do
+    parameters =
+      if Keyword.get(options, :prepare) == :unnamed do
+        [application_name: "regents-web"]
+      else
+        [
+          application_name: "regents-web",
+          statement_timeout: "15000",
+          lock_timeout: "5000",
+          idle_in_transaction_session_timeout: "15000"
+        ]
+      end
+
     Keyword.merge(options,
       pool_size: pool_size,
       show_sensitive_data_on_connection_error: false,
-      parameters: [
-        application_name: "regents-web",
-        statement_timeout: "15000",
-        lock_timeout: "5000",
-        idle_in_transaction_session_timeout: "15000"
-      ]
+      parameters: parameters
     )
   end
 
