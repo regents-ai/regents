@@ -710,20 +710,20 @@ defmodule RegentsWeb.CloakHardeningTest do
                "2e619cce045bb2f015ebca64e49c60d53950bdb63c69ff78d53d6a5d385d254f"
 
       mac_beta = Cloak.mac_beta_release()
-      assert mac_beta.version == "0.12.0-beta.1"
-      assert mac_beta.build == "2581"
+      assert mac_beta.version == "0.12.0-beta.2"
+      assert mac_beta.build == "2623"
       assert mac_beta.channel == "Beta"
-      assert mac_beta.tag == "0.12.0-beta.1-2581"
+      assert mac_beta.tag == "0.12.0-beta.2-2623"
 
       assert mac_beta.dmg_sha256 ==
-               "243f4f0ae718b2fc236cc8ebf7057395b23a9197451f589bd5644e0de8ec8f69"
+               "d452ba4be794f5bd43e1f268744d281ea5208b299b5a5fb4f8664d1625c508e7"
 
       assert mac_beta.app_binary_sha256 ==
-               "7d45f932bda52a8fd78ba444b3dbe0ac77a87b318931031ed6a3e52c64a5e86b"
+               "d9db04b71870d56c1200f604cca6ec3a53e8034e83ddfafc6e8104966c8d611c"
 
-      assert mac_beta.cdhash == "8708d6b2f7c8d46cbade341813747a0b2e0a3440"
+      assert mac_beta.cdhash == "7d0660c31ebd393c4e4aca50c84a1f7da3f7d4c5"
       assert mac_beta.delta_filename == nil
-      assert mac_beta.dmg_size_label == "133 MB"
+      assert mac_beta.dmg_size_label == "137 MB"
       assert mac_beta.delta_size_label == nil
       assert mac_beta.feed_url =~ "beta-appcast.xml"
 

@@ -1,6 +1,6 @@
 > **Cloak 0.11.x guide** · [Mac {{cloak_docs_release}}](/docs/cloak#mac-beta)
 
-**Mac beta.** Leaving **Private** clears sensitive details while the rest of Cloak stays open. **Lock** locks the whole app. Check the network and required downloads on the integration page. Zcash requires a verified helper and is unavailable without it.
+**Mac beta.** Leaving **Private** clears sensitive details while the rest of Cloak stays open. **Lock** locks the whole app. Check the network and required downloads on the integration page. Zcash requires a verified helper and is unavailable without it. In **Coinbase CLI**, check device sign-in and review agent proposals. Opening this panel from Quill does not send an order.
 
 Open **Private** to check which wallets and networks your build supports. Before funding a wallet, read the [backup guide](/docs/cloak/wallets). The encrypted `.cloakvault` archive excludes shielded recovery phrases.
 

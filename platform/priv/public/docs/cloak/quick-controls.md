@@ -1,5 +1,7 @@
 > **Cloak 0.11.x guide** · [Mac {{cloak_docs_release}}](/docs/cloak#mac-beta)
 
+**Mac beta.** Press **Command + Option + 1** to return to Chat. In the model picker, Escape clears the search first. Press it again to close the picker and keep typing.
+
 Cloak is built so you do not have to switch windows or copy sensitive text into a browser every time you have a quick question or want to check your clipboard before pasting. Three lightweight surfaces keep Local AI, Private Cloud AI, Cloak Incognito status, and your active Security Profile one click or keystroke away: the **Menu Bar Popover**, the **Floating Quick Bar**, and the **6-Sector Apps Radial Command Wheel** (upgraded in `0.11.4` across macOS, Windows, and Linux).
 
 > **Unified safety across every surface:** Triggering a command from the Menu Bar, Quick Bar, or Radial Command Wheel hits the exact same `Supervisor`, **Private Data Mask**, and **Security Profile** rules as the main workspace. Changing to **`Local only`** or clicking **Scrub Clipboard** updates Connected Apps (`127.0.0.1:8742`) and Chat immediately.

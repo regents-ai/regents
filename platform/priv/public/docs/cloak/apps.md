@@ -1,10 +1,15 @@
 > **Cloak 0.11.x guide** · [Mac {{cloak_docs_release}}](/docs/cloak#mac-beta)
 
-**Mac beta.** In **Apps**, select one connected app. Check its model, permissions and spending limit before approving a request. You can pause just that app and review its activity here. After a port change, use the address shown in Apps. In **MCP Hub**, preview the servers and protected fields before importing.
+**Mac beta.** Start with one app. During setup, choose **Connect Agents**. Later, open **Apps → Coding Agents** and choose **Add MCP** for the tool you want. Review the connection before adding it. This adds Cloak tools without switching the coding agent’s model. Restart the coding tool if needed. For Antigravity, run `agy mcp list` to check that Cloak appears.
+
+- Check the app’s permissions and spending limit. To keep work on the Mac, choose a local model for the task. Approve the provider and model before using Cloud.
+- Follow each worker in Chat. In **Quill → Agents**, review requests or stop one worker. A second opinion gets a separate question without your tools or project files.
+- In **Apps**, pause just that app or remove its tools-only connection to revoke its key. After a port change, use the address shown in Apps.
+- In **MCP Hub**, preview the servers and protected fields before importing.
 
 **Cloak Incognito** lets a coding assistant use a local model or a cloud provider through `http://127.0.0.1:8742`. It accepts local clients only. An assistant can still contact other services outside Cloak's inference proxy.
 
-In Cloak 0.12.0, use **Nanocode** in Chat to review a local agent’s proposed changes. Open **Work → Visa CLI** to inspect agent budgets and purchase proposals.
+In the Mac beta, review a local agent’s proposed edits in Chat. Open **Work → Visa CLI** to inspect budgets and purchase proposals.
 
 ## Connect one tool first
 

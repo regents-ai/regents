@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogRevision": "2026-12-22.2",
+  "catalogRevision": "2026-12-24.1",
   "generatedAt": "2026-12-09T08:00:00Z",
   "expiresAt": "2027-06-09T08:00:00Z",
   "providers": [
@@ -1560,6 +1560,112 @@
         "paymentVisibility": {
           "accountBilled": {
             "meteringDelayNote": "Prepaid USD credits, Ultra $200/mo plan, or Base USDC x402 credit top-ups at morphllm.com/dashboard; uncensored/abliterated models require organization privileged access."
+          }
+        }
+      }
+    },
+    {
+      "id": "fluence",
+      "displayName": "Fluence Inference",
+      "doorRoute": "fluence",
+      "protocol": "openAiCompat",
+      "baseUrl": "https://api.fluence.cloud/v1",
+      "allowedOrigins": [
+        "https://api.fluence.cloud"
+      ],
+      "allowedPathPrefixes": [
+        "/v1/models",
+        "/v1/chat/completions"
+      ],
+      "authType": "bearerApiKey",
+      "optionalHeaders": [],
+      "modelDiscovery": "liveOpenAiModels",
+      "requiredProfile": "privateCloud",
+      "torSupport": "optInExperimental",
+      "supportsLiveModels": true,
+      "capabilities": {
+        "streaming": true,
+        "tools": true,
+        "structuredOutputs": false,
+        "vision": false,
+        "promptCaching": false,
+        "zdrParameter": true,
+        "regionFilter": false,
+        "proofParameter": false,
+        "upstreamCancellation": false
+      },
+      "cancellationSemantics": "streamAbortBestEffort",
+      "supportedPlatforms": {
+        "macos": true,
+        "linux": true,
+        "windows": true
+      },
+      "privacyMatrix": {
+        "executionLocation": "routedGatewayAndHost",
+        "accountLinkage": "accountApiKey",
+        "retentionPolicy": {
+          "kind": "zeroRetentionContract",
+          "policySource": "https://inference.fluence.cloud/docs",
+          "checkedAt": "2026-12-24"
+        },
+        "plaintextAccess": "gatewayAndServingHost",
+        "verificationStatus": "none",
+        "paymentVisibility": {
+          "accountBilled": {
+            "meteringDelayNote": "Fluence charges your account at the selected model’s zero-retention rate."
+          }
+        }
+      }
+    },
+    {
+      "id": "offrouter",
+      "displayName": "OffRouter",
+      "doorRoute": "offrouter",
+      "protocol": "openAiCompat",
+      "baseUrl": "https://offrouter.org/v1",
+      "allowedOrigins": [
+        "https://offrouter.org"
+      ],
+      "allowedPathPrefixes": [
+        "/v1/models",
+        "/v1/chat/completions"
+      ],
+      "authType": "bearerApiKey",
+      "optionalHeaders": [],
+      "modelDiscovery": "liveOpenAiModels",
+      "requiredProfile": "privateCloud",
+      "torSupport": "optInExperimental",
+      "supportsLiveModels": true,
+      "capabilities": {
+        "streaming": true,
+        "tools": true,
+        "structuredOutputs": false,
+        "vision": false,
+        "promptCaching": false,
+        "zdrParameter": false,
+        "regionFilter": false,
+        "proofParameter": false,
+        "upstreamCancellation": false
+      },
+      "cancellationSemantics": "streamAbortBestEffort",
+      "supportedPlatforms": {
+        "macos": true,
+        "linux": true,
+        "windows": true
+      },
+      "privacyMatrix": {
+        "executionLocation": "routedGatewayAndHost",
+        "accountLinkage": "accountApiKey",
+        "retentionPolicy": {
+          "kind": "unknown",
+          "policySource": "https://docs.offrouter.org/",
+          "checkedAt": "2026-12-24"
+        },
+        "plaintextAccess": "gatewayAndServingHost",
+        "verificationStatus": "none",
+        "paymentVisibility": {
+          "accountBilled": {
+            "meteringDelayNote": "OffRouter deducts usage from the balance on your prepaid key."
           }
         }
       }
@@ -3193,6 +3299,42 @@
             "runnableByDefault": true,
             "nonPrivacyBadge": "Normal & Privileged Abliterated",
             "caveat": "Standard pay-as-you-go Morph API over TLS with volatile LRU prefix caching; ZDR keys are an Enterprise feature. Uncensored/abliterated models require organization approval at morphllm.com/privileged-access."
+          }
+        ]
+      },
+      {
+        "providerId": "fluence",
+        "catalogIds": [
+          "fluence"
+        ],
+        "modes": [
+          {
+            "id": "zdr-required",
+            "label": "Zero retention required",
+            "baseEnforcedTags": [
+              "zdr"
+            ],
+            "upstreamTags": [],
+            "torGate": "tokenTor",
+            "runnableByDefault": true,
+            "caveat": "Fluence enforces zero retention. The gateway and serving host process your messages."
+          }
+        ]
+      },
+      {
+        "providerId": "offrouter",
+        "catalogIds": [
+          "offrouter"
+        ],
+        "modes": [
+          {
+            "id": "chat-key",
+            "label": "Prepaid key",
+            "baseEnforcedTags": [],
+            "upstreamTags": [],
+            "torGate": "tokenTor",
+            "runnableByDefault": true,
+            "caveat": "OffRouter can read messages. Retention varies by host."
           }
         ]
       }

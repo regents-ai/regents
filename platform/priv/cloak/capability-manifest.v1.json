@@ -3,17 +3,23 @@
   "generatedBy": "scripts/generate_capability_manifest.py",
   "evidenceSource": "reference/verification-evidence.v1.json",
   "sourceTargets": {
-    "macos": "0.11.12",
-    "windows": "0.11.6",
-    "linux": "0.11.6"
+    "macos": "0.11.5",
+    "windows": "0.11.5",
+    "linux": "0.11.5",
+    "desktopGpui": "0.12.0"
   },
   "releases": {
     "macos": {
-      "version": "0.11.7",
-      "tag": "0.11.7-1636",
+      "version": "0.11.12",
+      "tag": "0.11.12-1772",
       "channel": "stable",
       "betaUpdateFeed": "https://raw.githubusercontent.com/regents-ai/cloak/main/app/beta-appcast.xml",
       "stableUpdateFeed": "https://github.com/regents-ai/cloak/releases/latest/download/appcast.xml"
+    },
+    "macosBeta": {
+      "version": "0.12.0-beta.1",
+      "channel": "beta",
+      "tag": "0.12.0-beta.1-2581"
     },
     "windows": {
       "version": "0.11.5",
@@ -28,22 +34,29 @@
   },
   "providerSummary": {
     "catalogSchemaVersion": 1,
-    "catalogRevision": "2026-12-09.1",
-    "totalRouteDefinitions": 24,
+    "catalogRevision": "2026-12-24.1",
+    "totalRouteDefinitions": 30,
     "localRouteCount": 1,
-    "cloudRouteCount": 23,
-    "cloudProviderGroupCount": 20,
+    "cloudRouteCount": 29,
+    "cloudProviderGroupCount": 28,
     "cloudProviderGroups": [
       "akashml",
       "antseed",
       "blackthorn",
-      "boundless",
+      "boundless_key",
+      "boundless_x402",
       "chutes",
       "deepinfra",
+      "dolphin",
       "engy",
+      "fireworks",
+      "fluence",
       "gray",
+      "lutheos",
       "malibu",
+      "morph",
       "near",
+      "offrouter",
       "opengradient_private",
       "opengradient_verified",
       "openrouter",
@@ -52,6 +65,7 @@
       "phala",
       "prime_inference",
       "surplus",
+      "tempo",
       "venice",
       "zkapi"
     ]
@@ -84,11 +98,11 @@
         "trackedFiles": [
           "app/Sources/RegentsCloak/Updates.swift"
         ],
-        "liveFilesSha256": "sha256:242467b58878c616ba3e4261d295550aeaad462ceb9101835f21c972f7e6fd84",
+        "liveFilesSha256": "sha256:e0ae9d0e3d3ca886e4ba76d85e9bb49edd721e673214fbcec8dab69f301885d7",
         "platforms": {
           "macos": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:242467b58878c616ba3e4261d295550aeaad462ceb9101835f21c972f7e6fd84",
+            "expectedFilesSha256": "sha256:e0ae9d0e3d3ca886e4ba76d85e9bb49edd721e673214fbcec8dab69f301885d7",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -130,17 +144,17 @@
           "scripts/bench_memory.py",
           "scripts/test_bench_memory.py"
         ],
-        "liveFilesSha256": "sha256:47709b3d7ce3bc972b1b003c77590e61908e1fcb3c705ef547dd92455e404c9a",
+        "liveFilesSha256": "sha256:cde432eb8a8c70fc867a227dd3411d6a6a3d339a74726c6b500b1d1aac1b22bb",
         "platforms": {
           "cross_platform": {
             "status": "passed",
-            "verifiedFilesSha256": "sha256:47709b3d7ce3bc972b1b003c77590e61908e1fcb3c705ef547dd92455e404c9a",
-            "expectedFilesSha256": "sha256:47709b3d7ce3bc972b1b003c77590e61908e1fcb3c705ef547dd92455e404c9a",
+            "verifiedFilesSha256": "sha256:cde432eb8a8c70fc867a227dd3411d6a6a3d339a74726c6b500b1d1aac1b22bb",
+            "expectedFilesSha256": "sha256:cde432eb8a8c70fc867a227dd3411d6a6a3d339a74726c6b500b1d1aac1b22bb",
             "command": "python3 -m unittest scripts/test_bench_memory.py -v",
             "suite": "scripts/test_bench_memory.py",
             "configuration": "python3-unittest",
-            "candidateCommitSha": "7bdab2fa40adc062895a464c0973849730c81efd",
-            "recordedAt": "2026-12-14T19:15:00Z"
+            "candidateCommitSha": "575b760ee",
+            "recordedAt": "2026-12-21T16:45:00Z"
           }
         }
       },
@@ -153,7 +167,7 @@
         "scripts/test_bench_memory.py"
       ],
       "statusTier": "enforced",
-      "releaseDeltaNote": "Static source checks (--static-checks / --smoke) are explicitly separated from runtime memory sampling (--live-pid / --live-tree-pid), which returns an explicit error on missing samples and is behaviorally verified by scripts/test_bench_memory.py."
+      "releaseDeltaNote": "Static source checks (--static-checks / --smoke) are explicitly separated from runtime memory sampling (--live-pid / --live-tree-pid), which fails closed on missing samples and is behaviorally verified by scripts/test_bench_memory.py."
     },
     {
       "id": "authoritative_policy_hash",
@@ -184,11 +198,11 @@
           "app/Sources/RegentsCloak/ConnectedApps/AgentHomeView.swift",
           "core/crates/cloak-core/src/agent_home.rs"
         ],
-        "liveFilesSha256": "sha256:d49dc517c2542b465154c7e460502cc43034e5d214441b6fa1714706a18e7166",
+        "liveFilesSha256": "sha256:a4d8b59860715b27663c9eaa6cf3ea71426fc3287b3bf96748daacea26b36c65",
         "platforms": {
           "rust_core": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:d49dc517c2542b465154c7e460502cc43034e5d214441b6fa1714706a18e7166",
+            "expectedFilesSha256": "sha256:a4d8b59860715b27663c9eaa6cf3ea71426fc3287b3bf96748daacea26b36c65",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -196,7 +210,7 @@
           },
           "macos": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:d49dc517c2542b465154c7e460502cc43034e5d214441b6fa1714706a18e7166",
+            "expectedFilesSha256": "sha256:a4d8b59860715b27663c9eaa6cf3ea71426fc3287b3bf96748daacea26b36c65",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -247,11 +261,11 @@
           "core/crates/cloak-core/src/agent_home.rs",
           "core/crates/cloak-core/src/approval_contract.rs"
         ],
-        "liveFilesSha256": "sha256:a7014f4f6a98b1a97bfcf98217d45800a12aac0247bc31842873f93420f4f069",
+        "liveFilesSha256": "sha256:22a492c6a67645c0250d510b5b09af2baa3824ec69d7b9b24207f634d7332dcb",
         "platforms": {
           "rust_core": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:a7014f4f6a98b1a97bfcf98217d45800a12aac0247bc31842873f93420f4f069",
+            "expectedFilesSha256": "sha256:22a492c6a67645c0250d510b5b09af2baa3824ec69d7b9b24207f634d7332dcb",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -259,7 +273,7 @@
           },
           "macos": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:a7014f4f6a98b1a97bfcf98217d45800a12aac0247bc31842873f93420f4f069",
+            "expectedFilesSha256": "sha256:22a492c6a67645c0250d510b5b09af2baa3824ec69d7b9b24207f634d7332dcb",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -313,11 +327,11 @@
           "core/crates/cloak-core/src/memory_governor.rs",
           "core/crates/cloak-ffi/src/handles.rs"
         ],
-        "liveFilesSha256": "sha256:a25c8b0af1bf927958567c300e654e5bb32e6f615cac5d3f970495cfb6ecbe41",
+        "liveFilesSha256": "sha256:52a4fdfbfe0724d5e252a21f5e98a2afd609f47e4ebdcb3a398617e22280024d",
         "platforms": {
           "rust_core": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:a25c8b0af1bf927958567c300e654e5bb32e6f615cac5d3f970495cfb6ecbe41",
+            "expectedFilesSha256": "sha256:52a4fdfbfe0724d5e252a21f5e98a2afd609f47e4ebdcb3a398617e22280024d",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -325,7 +339,7 @@
           },
           "macos": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:a25c8b0af1bf927958567c300e654e5bb32e6f615cac5d3f970495cfb6ecbe41",
+            "expectedFilesSha256": "sha256:52a4fdfbfe0724d5e252a21f5e98a2afd609f47e4ebdcb3a398617e22280024d",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -344,7 +358,7 @@
         "app/Sources/CloakSupervisor/Supervisor.swift"
       ],
       "statusTier": "implemented",
-      "releaseDeltaNote": "MemoryGovernor retains preempted Work reservations until confirmed stop with monotonic lease tokens, blocks new allocations when governor init/config/RPC is unavailable, auto-preempts Darkbloom and Antseed Colony on macOS, and tracks Malibu honestly as nonPreemptible. Windows/Linux Work leases and unmanaged auxiliaries (AgentBox VM/Voice/LoRA/Notebooks/Provers) remain pending, and enforced promotion requires compiled rust_core + macos verification."
+      "releaseDeltaNote": "MemoryGovernor retains preempted Work reservations until confirmed stop with monotonic lease tokens, fails closed when governor init/config/RPC is unavailable, auto-preempts Darkbloom and Antseed Colony on macOS, and tracks Malibu honestly as nonPreemptible. Windows/Linux Work leases and unmanaged auxiliaries (AgentBox VM/Voice/LoRA/Notebooks/Provers) remain pending, and enforced promotion requires compiled rust_core + macos verification."
     },
     {
       "id": "property_matched_route_failover",
@@ -370,7 +384,7 @@
         "trackedFiles": [
           "core/crates/cloak-core/src/route_eligibility.rs"
         ],
-        "liveFilesSha256": "sha256:64865ebc2b7368a7fbef96e460101934375631ac65dd3225d99fe75df1c0a722",
+        "liveFilesSha256": "sha256:b69b52179efac1be4259cd0be3ef9c9333c59a701f4249b02154cf15e8f17e30",
         "platforms": {}
       },
       "releasedArtifactAvailability": {
@@ -411,7 +425,7 @@
           "core/crates/cloak-core/src/observation_receipt.rs",
           "app/Sources/CloakChat/CloudReceiptBundle.swift"
         ],
-        "liveFilesSha256": "sha256:a4ae57b555ba61412076eb48b27a60cbb4b2192d9f511dbe86de93ac211059c5",
+        "liveFilesSha256": "sha256:5db6c8d0d0a5a2d40bdce2ba0cf19acc7e41ca41f4aadccc3ce8f68d8d4ca43b",
         "platforms": {}
       },
       "releasedArtifactAvailability": {
@@ -486,7 +500,7 @@
           "app/Sources/CloakChat/LocalServerDiscovery.swift",
           "app/Sources/CloakChat/SecurityProfile.swift"
         ],
-        "liveFilesSha256": "sha256:95c25184e35e7dce45bf74a470e23c35d14164836ae490afc94f2f8ffaafa9c5",
+        "liveFilesSha256": "sha256:62cb74cdb2be4e1bd995130d6a6b68684d97a629385282a83facbdba3c8f8b65",
         "platforms": {}
       },
       "releasedArtifactAvailability": {
@@ -521,7 +535,7 @@
         "trackedFiles": [
           "core/crates/cloak-core/src/models.rs"
         ],
-        "liveFilesSha256": "sha256:0fc4a93e9bcedb583fcd2aba5be2f1b61bc2d59617cc261ec4f82f62e45c262b",
+        "liveFilesSha256": "sha256:bc73d5767acc14a6d33a6837146df550f23b1231fc8686fe6d9d68271b437880",
         "platforms": {}
       },
       "releasedArtifactAvailability": {
@@ -567,11 +581,11 @@
           "core/crates/cloak-door/src/server.rs",
           "windows/src/views/ChatView.tsx"
         ],
-        "liveFilesSha256": "sha256:bdd5370f071351c387a9061d353b92bef78adffe9acef265d563973e3717653d",
+        "liveFilesSha256": "sha256:76cd56c9d167752a61c3b0a1026257b7277405337f3cd9973d8deb42eb836d3a",
         "platforms": {
           "rust_core": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:bdd5370f071351c387a9061d353b92bef78adffe9acef265d563973e3717653d",
+            "expectedFilesSha256": "sha256:76cd56c9d167752a61c3b0a1026257b7277405337f3cd9973d8deb42eb836d3a",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -579,7 +593,7 @@
           },
           "macos": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:bdd5370f071351c387a9061d353b92bef78adffe9acef265d563973e3717653d",
+            "expectedFilesSha256": "sha256:76cd56c9d167752a61c3b0a1026257b7277405337f3cd9973d8deb42eb836d3a",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -587,7 +601,7 @@
           },
           "windows": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:bdd5370f071351c387a9061d353b92bef78adffe9acef265d563973e3717653d",
+            "expectedFilesSha256": "sha256:76cd56c9d167752a61c3b0a1026257b7277405337f3cd9973d8deb42eb836d3a",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -595,7 +609,7 @@
           },
           "linux": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:bdd5370f071351c387a9061d353b92bef78adffe9acef265d563973e3717653d",
+            "expectedFilesSha256": "sha256:76cd56c9d167752a61c3b0a1026257b7277405337f3cd9973d8deb42eb836d3a",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -629,9 +643,9 @@
       "sourceImplementation": "present",
       "callerWiring": {
         "rustCore": "wired",
-        "macos": "wired",
-        "windows": "wired",
-        "linux": "wired",
+        "macos": "pending",
+        "windows": "pending",
+        "linux": "pending",
         "ios": "pending",
         "android": "pending"
       },
@@ -655,11 +669,11 @@
           "windows/src-tauri/src/visa.rs",
           "windows/src/views/VisaView.tsx"
         ],
-        "liveFilesSha256": "sha256:966c563dbdfbcd5f2cc4194d181f1193a69b95151175800ed78fd82b162c7eea",
+        "liveFilesSha256": "sha256:2ba8c4908bcd0d86d67389dc9165e432879128299e09f8e864158ec5446c8d69",
         "platforms": {
           "rust_core": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:966c563dbdfbcd5f2cc4194d181f1193a69b95151175800ed78fd82b162c7eea",
+            "expectedFilesSha256": "sha256:2ba8c4908bcd0d86d67389dc9165e432879128299e09f8e864158ec5446c8d69",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -667,7 +681,7 @@
           },
           "macos": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:966c563dbdfbcd5f2cc4194d181f1193a69b95151175800ed78fd82b162c7eea",
+            "expectedFilesSha256": "sha256:2ba8c4908bcd0d86d67389dc9165e432879128299e09f8e864158ec5446c8d69",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -675,7 +689,7 @@
           },
           "windows": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:966c563dbdfbcd5f2cc4194d181f1193a69b95151175800ed78fd82b162c7eea",
+            "expectedFilesSha256": "sha256:2ba8c4908bcd0d86d67389dc9165e432879128299e09f8e864158ec5446c8d69",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -683,7 +697,7 @@
           },
           "linux": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:966c563dbdfbcd5f2cc4194d181f1193a69b95151175800ed78fd82b162c7eea",
+            "expectedFilesSha256": "sha256:2ba8c4908bcd0d86d67389dc9165e432879128299e09f8e864158ec5446c8d69",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -817,8 +831,8 @@
       "cancellationSemantics": "streamAbortBestEffort",
       "supportedPlatforms": {
         "macos": true,
-        "linux": false,
-        "windows": false
+        "linux": true,
+        "windows": true
       }
     },
     {
@@ -836,8 +850,8 @@
       "cancellationSemantics": "streamAbortBestEffort",
       "supportedPlatforms": {
         "macos": true,
-        "linux": false,
-        "windows": false
+        "linux": true,
+        "windows": true
       }
     },
     {
@@ -1138,7 +1152,7 @@
       "torSupport": "optInExperimental",
       "plaintextAccess": "enclaveAfterAttestedE2ee",
       "verificationStatus": "hardwareAttestedVerified",
-      "executionLocation": "routedGatewayAndHost",
+      "executionLocation": "directCloudHost",
       "accountLinkage": "accountApiKey",
       "retentionKind": "zeroRetentionContract",
       "cancellationSemantics": "streamAbortBestEffort",
@@ -1160,6 +1174,120 @@
       "executionLocation": "routedGatewayAndHost",
       "accountLinkage": "accountApiKey",
       "retentionKind": "zeroRetentionContract",
+      "cancellationSemantics": "streamAbortBestEffort",
+      "supportedPlatforms": {
+        "macos": true,
+        "linux": true,
+        "windows": true
+      }
+    },
+    {
+      "id": "dolphin",
+      "displayName": "Dolphin",
+      "doorRoute": "dolphin",
+      "protocol": "openAiCompat",
+      "requiredProfile": "privateCloud",
+      "torSupport": "optInExperimental",
+      "plaintextAccess": "gatewayAndServingHost",
+      "verificationStatus": "none",
+      "executionLocation": "routedGatewayAndHost",
+      "accountLinkage": "accountApiKey",
+      "retentionKind": "providerStandard",
+      "cancellationSemantics": "streamAbortBestEffort",
+      "supportedPlatforms": {
+        "macos": true,
+        "linux": true,
+        "windows": true
+      }
+    },
+    {
+      "id": "fireworks",
+      "displayName": "Fireworks",
+      "doorRoute": "fireworks",
+      "protocol": "openAiCompat",
+      "requiredProfile": "privateCloud",
+      "torSupport": "optInExperimental",
+      "plaintextAccess": "servingHostOnly",
+      "verificationStatus": "none",
+      "executionLocation": "directCloudHost",
+      "accountLinkage": "accountApiKey",
+      "retentionKind": "zeroRetentionContract",
+      "cancellationSemantics": "streamAbortBestEffort",
+      "supportedPlatforms": {
+        "macos": true,
+        "linux": true,
+        "windows": true
+      }
+    },
+    {
+      "id": "lutheos",
+      "displayName": "Lutheos",
+      "doorRoute": "lutheos",
+      "protocol": "openAiCompat",
+      "requiredProfile": "privateCloud",
+      "torSupport": "optInExperimental",
+      "plaintextAccess": "gatewayAndServingHost",
+      "verificationStatus": "none",
+      "executionLocation": "routedGatewayAndHost",
+      "accountLinkage": "accountApiKey",
+      "retentionKind": "zeroRetentionContract",
+      "cancellationSemantics": "streamAbortBestEffort",
+      "supportedPlatforms": {
+        "macos": true,
+        "linux": true,
+        "windows": true
+      }
+    },
+    {
+      "id": "morph",
+      "displayName": "Morph",
+      "doorRoute": "morph",
+      "protocol": "openAiCompat",
+      "requiredProfile": "privateCloud",
+      "torSupport": "optInExperimental",
+      "plaintextAccess": "servingHostOnly",
+      "verificationStatus": "none",
+      "executionLocation": "directCloudHost",
+      "accountLinkage": "accountApiKey",
+      "retentionKind": "providerStandard",
+      "cancellationSemantics": "streamAbortBestEffort",
+      "supportedPlatforms": {
+        "macos": true,
+        "linux": true,
+        "windows": true
+      }
+    },
+    {
+      "id": "fluence",
+      "displayName": "Fluence Inference",
+      "doorRoute": "fluence",
+      "protocol": "openAiCompat",
+      "requiredProfile": "privateCloud",
+      "torSupport": "optInExperimental",
+      "plaintextAccess": "gatewayAndServingHost",
+      "verificationStatus": "none",
+      "executionLocation": "routedGatewayAndHost",
+      "accountLinkage": "accountApiKey",
+      "retentionKind": "zeroRetentionContract",
+      "cancellationSemantics": "streamAbortBestEffort",
+      "supportedPlatforms": {
+        "macos": true,
+        "linux": true,
+        "windows": true
+      }
+    },
+    {
+      "id": "offrouter",
+      "displayName": "OffRouter",
+      "doorRoute": "offrouter",
+      "protocol": "openAiCompat",
+      "requiredProfile": "privateCloud",
+      "torSupport": "optInExperimental",
+      "plaintextAccess": "gatewayAndServingHost",
+      "verificationStatus": "none",
+      "executionLocation": "routedGatewayAndHost",
+      "accountLinkage": "accountApiKey",
+      "retentionKind": "unknown",
       "cancellationSemantics": "streamAbortBestEffort",
       "supportedPlatforms": {
         "macos": true,

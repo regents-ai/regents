@@ -6,16 +6,14 @@ Cloak is a free, open-source desktop app for working with AI. Start with a file 
 
 ## Mac beta
 
-**{{cloak_docs_release}}** brings Chat, Local, Cloud, Apps, Private and Work into one desktop interface. This first beta is for Apple silicon. The rest of this guide describes 0.11.x.
+**{{cloak_docs_release}}** opens [Quill](/docs/cloak/chat) in Chat. On Apple silicon, [update your Mac](/docs/cloak/install#mac-beta) or [download the beta](https://github.com/regents-ai/cloak/releases/tag/0.12.0-beta.2-2623).
 
-Open **Settings → General**, set **Update Channel** to **Beta**, then select **Check for Updates**. The **Current Stable** number still shows the stable release. You can also [download the Mac beta](https://github.com/regents-ai/cloak/releases/tag/0.12.0-beta.1-2581).
+1. Choose an installed model in **Local** and send a short message in **Chat**.
+2. For a practice run, open **Predict** in a saved chat. Choose your sources, then **Try sample markets**. You can use Chat and Agents without enabling forecasts.
+3. In **Apps**, connect one [coding agent](/docs/cloak/apps). Review its permissions, model and spending limit.
+4. In **Quill → Agents**, check who started a task and which model it uses. Open **Agent controls** to pause or stop it. Review proposed edits in the original chat.
 
-1. Open **Local** and choose an installed model. Send a short message in **Chat** before connecting a provider.
-2. Try a folder task with a copy of a document. Open **Local → Skycloak** to pause before the next step, redirect the task or stop it. Review the proposed changes in Chat.
-3. In **Apps**, review which tools a connected app can use and set a spending limit before trying paid inference. You can pause access there.
-4. Moving from 0.11.x? Keep your original data. Choose **Local → Archive → Import chats**. Reopen a conversation to check the copy.
-
-See [what changed](/changelog/cloak) and [how to upgrade](/docs/cloak/install#mac-beta). An integration can appear in the gallery before its helper, account or device is ready. Check its setup screen for availability on this computer.
+[See what changed](/changelog/cloak). An integration can appear in the gallery before its helper, account or device is ready. Check the setup screen for availability. The rest of this guide describes 0.11.x.
 
 ## Four modes
 
