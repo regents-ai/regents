@@ -412,7 +412,7 @@ defmodule RegentsWeb.RegentOpsLive do
           <p>
             Staking shares USDC as it is actually deposited into the staking contract, so
             rewards depend on deposits received. Current balances and rewards are readings on
-            the <.link patch="/stake">Stake</.link> page.
+            the <.link href="/stake">Stake</.link> page.
           </p>
         </div>
       </Regent.Primitives.disclosure>
@@ -503,7 +503,7 @@ defmodule RegentsWeb.RegentOpsLive do
           </div>
 
           <nav class="regent-ops-actions" aria-label="Account actions">
-            <.link patch="/stake">Stake REGENT</.link>
+            <.link href="/stake">Stake REGENT</.link>
             <.link patch="/redeem">Redeem Animata</.link>
             <.link :if={@account_control.profile_path} patch={@account_control.profile_path}>
               View Regent profile

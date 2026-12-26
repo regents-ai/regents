@@ -1320,3 +1320,28 @@
   border-color: color-mix(in oklab, var(--color-success) 45%, transparent);
   background-color: var(--color-success-tint);
 }
+
+.stake-funding,
+#staking-funding-review:not(:empty) {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.stake-funding p {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.stake-funding select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin-top: 0.25rem;
+  padding: 0.75rem;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-sunken);
+  color: inherit;
+}

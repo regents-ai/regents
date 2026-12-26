@@ -16,7 +16,14 @@ defmodule RegentsWeb.Router do
     plug :put_secure_browser_headers, %{
       "content-security-policy" => ContentSecurityPolicy.sign_in()
     }
+
+    plug :stake_policy
   end
+
+  defp stake_policy(%{path_info: ["stake"]} = conn, _opts),
+    do: put_resp_header(conn, "content-security-policy", ContentSecurityPolicy.stake())
+
+  defp stake_policy(conn, _opts), do: conn
 
   # Patchbay's pages: the browser pipeline, also answering Markdown, so a Patchbay
   # page asked for as Markdown is answered by its own controller, as on

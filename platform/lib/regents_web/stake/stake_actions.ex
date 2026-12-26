@@ -568,6 +568,7 @@ defmodule RegentsWeb.Stake.StakeActions do
         receiver: receiver(assigns.form),
         receiver_invalid: receiver_invalid?(assigns.form),
         spendable: Stake.spendable(assigns.staking, assigns.action),
+        funding: Steps.funding_review(assigns.review, assigns.staking),
         amount_notice: amount_notice(assigns),
         next_step: next_step(assigns),
         approval_note: approval_note(assigns),
@@ -841,6 +842,23 @@ defmodule RegentsWeb.Stake.StakeActions do
                 {@signed_in && @approval_note}
               </p>
               <.mismatch :if={@signed_in} id="staking-form-mismatch" note={@mismatch_note} />
+
+              <div
+                :if={@funding && @active == @funding.signer}
+                id="staking-funding"
+                phx-hook="StakeFunding"
+                phx-update="ignore"
+                data-review={Jason.encode!(@funding)}
+                class="stake-funding"
+              >
+                <Regent.Primitives.button
+                  type="button"
+                  variant="secondary"
+                  aria-expanded="false"
+                  aria-controls="staking-funding-review"
+                >Fund with another token</Regent.Primitives.button>
+                <div id="staking-funding-review"></div>
+              </div>
 
               <dl
                 class="stake-preview"

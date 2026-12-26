@@ -125,6 +125,55 @@ defmodule RegentsWeb.StakeRedeemOnchainPrepareTest do
     socket
   end
 
+  describe "optional stake funding" do
+    test "uses exact approval and retains the local stake and allowance policy" do
+      socket = mounted_stake_socket(0)
+      form = %{"action" => "stake", "amount" => "3000", "for_other" => "false", "receiver" => ""}
+      {:noreply, socket} = StakeActions.handle_event("change", form, socket)
+      %{staking: snapshot, review: review} = socket.assigns
+      funding = StakeSteps.funding_review(review, snapshot)
+      assert funding.stake == Review.find(review, "stake")
+      assert funding.signer == @signer
+      assert funding.approval.data != Review.find(review, "approve").data
+
+      approval =
+        RegentChain.Call.encode("approve(address,uint256)", [
+          Regents.Chain.Abi.staking_address(),
+          3000 * @one_regent
+        ])
+
+      assert funding.approval ==
+               Review.step("approve", Regents.Chain.Abi.stake_token_address(), approval)
+
+      html = render_component(&StakeActions.render/1, Map.put(socket.assigns, :myself, nil))
+      assert html =~ ~s(phx-hook="StakeFunding")
+      assert html =~ ~s(data-onchain-step="approve")
+
+      refute StakeSteps.funding_review(review, %{snapshot | paused: true})
+      refute StakeSteps.funding_review(review, %{snapshot | remaining_capacity_raw: "1"})
+      refute StakeSteps.funding_review(nil, snapshot)
+    end
+
+    test "a different receiver must be acknowledged again" do
+      socket = mounted_stake_socket(500)
+      other = "0x2222222222222222222222222222222222222222"
+      form = %{"action" => "stake", "amount" => "10", "for_other" => "true", "receiver" => other}
+      {:noreply, socket} = StakeActions.handle_event("change", form, socket)
+      refute StakeSteps.funding_review(socket.assigns.review, socket.assigns.staking)
+
+      acknowledged = Map.merge(form, %{"_target" => ["acknowledged"], "acknowledged" => "true"})
+      {:noreply, socket} = StakeActions.handle_event("change", acknowledged, socket)
+      funding = StakeSteps.funding_review(socket.assigns.review, socket.assigns.staking)
+      assert funding.stake == Review.find(socket.assigns.review, "stake")
+      data = RegentChain.Call.encode("stake(uint256,address)", [10 * @one_regent, other])
+      assert funding.stake == Review.step("stake", Regents.Chain.Abi.staking_address(), data)
+
+      changed = %{form | "receiver" => @signer}
+      {:noreply, socket} = StakeActions.handle_event("change", changed, socket)
+      refute StakeSteps.funding_review(socket.assigns.review, socket.assigns.staking)
+    end
+  end
+
   describe "StakeActions data-onchain-prepare and stale Approve handling" do
     test "renders data-onchain-prepare on the OnchainSteps root section" do
       socket = mounted_stake_socket(500)
@@ -132,6 +181,7 @@ defmodule RegentsWeb.StakeRedeemOnchainPrepareTest do
 
       assert html =~ ~s(phx-hook="OnchainSteps")
       assert html =~ "data-onchain-prepare"
+      refute html =~ ~s(phx-hook="StakeFunding")
     end
 
     test "prepare_and_send builds a fresh review for updated form values" do

@@ -91,6 +91,27 @@ defmodule RegentsWeb.ContentSecurityPolicy do
   @doc "The baseline plus Privy wallet sign-in, for pages that can sign someone in."
   def sign_in, do: sign_in_directives() |> render()
 
+  @doc "Only the Stake page can quote funding on the supported networks."
+  def stake do
+    sign_in_directives()
+    |> add(%{
+      "connect-src" => [
+        "https://tx-submission-api.spicenet.io",
+        "https://api.coingecko.com",
+        "https://ethereum-rpc.publicnode.com",
+        "https://bsc-dataseed.bnbchain.org",
+        "https://polygon.drpc.org",
+        "https://rpc.monad.xyz",
+        "https://rpc.mainnet.citrea.xyz",
+        "https://rpc.mainnet.chain.robinhood.com",
+        "https://mainnet.base.org",
+        "https://arb1.arbitrum.io",
+        "https://rpc.elysium.kinetiq.xyz"
+      ]
+    })
+    |> render()
+  end
+
   @doc "Sign-in plus the local WASM checker on the Swarm Verify page."
   def swarm_verify do
     sign_in_directives()

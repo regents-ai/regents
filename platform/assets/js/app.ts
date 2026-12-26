@@ -61,6 +61,7 @@ import {InfoDialog} from "./hooks/info_dialog"
 import {IosHeroShader, IosMatrixShader, IosSplashInteractive} from "./hooks/ios_splash"
 import {LabBlocks} from "./hooks/lab_blocks"
 import {OnchainSteps} from "./hooks/onchain_steps"
+import {StakeFunding} from "./hooks/stake_funding"
 import {OrderTrackToken} from "./hooks/order_track_token"
 import {PaperPicks} from "./hooks/paper_picks"
 import {PublicName} from "./hooks/public_name"
@@ -304,6 +305,7 @@ const hooks = {
   MenuAgents,
   MobileQrSignIn,
   OnchainSteps,
+  StakeFunding,
   OrderTrackToken,
   PaperPicks,
   AutolaunchDemo,
