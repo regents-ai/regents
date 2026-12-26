@@ -503,9 +503,23 @@ def skill_notes(text: str | None) -> list[str]:
     pairs = (line.partition(":") for line in header if not line[:1].isspace())
     keys = {key.strip() for key, _, value in pairs if value.strip()}
     missing = " or ".join(key for key in ("name", "description") if key not in keys)
-    if not missing:
-        return ["SKILL.md opens with a name and a description."]
-    return [f"SKILL.md has no {missing} at the top; agents pick Skills by description."]
+    notes = [
+        "SKILL.md opens with a name and a description."
+        if not missing
+        else f"SKILL.md has no {missing} at the top; agents pick Skills by description."
+    ]
+    if re.search(r"fail[- ]?closed|failing\s+closed", text, re.IGNORECASE):
+        notes.append(
+            "SKILL.md contains internal blocking-behavior jargon; describe the concrete "
+            "blocking rule in plain English before publishing."
+        )
+    words = len(text.split())
+    if words > 1800:
+        notes.append(
+            f"SKILL.md is {words} words; moving deterministic command or schema checks "
+            "into code guards keeps prompt instructions sharp."
+        )
+    return notes
 
 
 def check_skill(given: str) -> tuple[SkillReport, str | None]:

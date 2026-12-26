@@ -13,6 +13,12 @@ defmodule Regents.Techtree.Factory.SkillPreview do
   @secret_regex ~r/(?:sk-(?:proj-|ant-)?[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{30,}|-----BEGIN [A-Z ]+ PRIVATE KEY-----)/
   @refusal_regex ~r/\b(refuse|reject|block|escalate|stop|do not|never|fail|error|exception|unauthorized|invalid)\b/i
   @verify_regex ~r/\b(verify|test|assert|validate|check|confirm|diff|schema|json|exit code|status)\b/i
+  @sweep_or_proxy_regex ~r/\b(surrogate|proxy\s+metric|parameter\s+sweep|hyperparameter\s+sweep|grid\s+search|diagnostic\s+probe|benchmark\s+sweep)\b/i
+  @calibration_regex ~r/\b(calibrat\w*|reference\s+baseline|promoted\s+reference|known[- ]good\s+baseline|oracle\s*=\s*1|within\s+\d+(?:\.\d+)?%)\b/i
+  @iterative_opt_regex ~r/\b(optimization\s+loop|search\s+loop|epistemic\s+search|pareto\s+frontier|iterative\s+refinement|multi[- ]wave)\b/i
+  @stop_or_ship_regex ~r/\b(saturat\w*|stop\s+when|stopping\s+rule|ship[- ]first|freeze\s+and\s+submit|budget\s+cap|max\s+rounds)\b/i
+  @remote_exec_regex ~r/\b(colab\s+(?:exec|ssh)|ssh\s+-[a-z]+\s+\S+.*--)\b/i
+  @detached_exec_regex ~r/\b(start_new_session|nohup|detached|devnull|timeout)\b/i
 
   @doc "Analyzes raw `SKILL.md` markdown into a structured `$0` preview report."
   @spec analyze(String.t() | nil) :: map()
@@ -176,6 +182,9 @@ defmodule Regents.Techtree.Factory.SkillPreview do
       vague_finding(text),
       boundary_finding(text),
       verify_finding(text),
+      oracle_calibration_finding(text),
+      stop_or_ship_gate_finding(text),
+      remote_exec_finding(text),
       length_finding(words),
       precedence_finding(text, rules),
       structure_finding(headings, words)
@@ -238,6 +247,42 @@ defmodule Regents.Techtree.Factory.SkillPreview do
         title: "No output schema or self-check step",
         detail:
           "Adding a concrete output format and final check makes regressions easier to catch automatically."
+      }
+    end
+  end
+
+  defp oracle_calibration_finding(text) do
+    if Regex.match?(@sweep_or_proxy_regex, text) and not Regex.match?(@calibration_regex, text) do
+      %{
+        severity: "warn",
+        code: "missing_oracle_calibration",
+        title: "Sweep or proxy probe without reference calibration",
+        detail:
+          "Custom surrogates and fast diagnostic sweeps drift silently unless gated on reproducing a known baseline within tolerance before trusting candidate rows."
+      }
+    end
+  end
+
+  defp stop_or_ship_gate_finding(text) do
+    if Regex.match?(@iterative_opt_regex, text) and not Regex.match?(@stop_or_ship_regex, text) do
+      %{
+        severity: "info",
+        code: "missing_stop_or_ship_gate",
+        title: "Optimization loop without a stop or ship-first rule",
+        detail:
+          "State a clear saturation rule or ship-first threshold so agents bank verified wins instead of over-tuning marginal parameters."
+      }
+    end
+  end
+
+  defp remote_exec_finding(text) do
+    if Regex.match?(@remote_exec_regex, text) and not Regex.match?(@detached_exec_regex, text) do
+      %{
+        severity: "warn",
+        code: "unsafe_remote_exec_pattern",
+        title: "Remote compute command without detached wrapper hygiene",
+        detail:
+          "Long foreground remote commands hit silence timeouts and block sibling jobs; graduate detached launch, explicit PATH, and log isolation into a code wrapper."
       }
     end
   end

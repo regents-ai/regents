@@ -38,7 +38,8 @@ defmodule Regents.Techtree.Factory.SkillPreflight do
       verifier_checks: %{
         oracle_ok: saved["oracle_ok"],
         nop_ok: saved["nop_ok"],
-        leakage_ok: saved["leakage_ok"]
+        leakage_ok: saved["leakage_ok"],
+        calibration_ok: saved["calibration_ok"]
       }
     }
     |> Map.merge(case_summary(opts, progress, saved, setup))
