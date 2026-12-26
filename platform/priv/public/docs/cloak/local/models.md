@@ -2,6 +2,8 @@
 
 **Mac beta.** Open **Local → Engines** to see which runtimes your Mac supports, including TensorFold and mlx-serve. Use **Model Studio** to inspect a local GGUF file. In Chat, installed models appear first. You can switch models without unloading the previous one yourself. Switching to another model during a download keeps the first model’s saved progress visible.
 
+**Before downloading**, check disk space and memory. For example, the Qwen4 35B BaseQuant V1 download takes about 26.5 GB of disk space. Cloak recommends at least 48 GB of memory to run it. If a download stops, check whether the disk is full, the folder needs permission or the server is busy.
+
 Open **Local → Models** to choose a model for **Local Chat**. If you already run a model in Ollama or LM Studio, look under **Local Servers** first. You may be able to use it without downloading another copy.
 
 In Cloak 0.12.0, search for **Muse Glimmer 1.5** in **Local → Models**. Choose a 30B variant that fits the available memory on your device.

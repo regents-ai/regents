@@ -17,9 +17,9 @@
       "stableUpdateFeed": "https://github.com/regents-ai/cloak/releases/latest/download/appcast.xml"
     },
     "macosBeta": {
-      "version": "0.12.0-beta.3",
+      "version": "0.12.0-beta.4",
       "channel": "beta",
-      "tag": "0.12.0-beta.3-2643"
+      "tag": "0.12.0-beta.4-2670"
     },
     "windows": {
       "version": "0.11.5",
@@ -77,6 +77,283 @@
     "honestyScope": "Bounded TLA+ models, partial trace conformance, and scoped Lean 4 abstract theorems; no full-implementation or shipped-binary proof."
   },
   "capabilities": [
+    {
+      "id": "shared_wallet_accounts",
+      "pillar": "Private Funds",
+      "platform": "cross_platform_desktop",
+      "release": "source",
+      "featureGate": "none",
+      "runtimePackDependency": null,
+      "defaultState": "existing_accounts_preserved",
+      "enforcementSite": "desktop/crates/cloak-desktop-service/src/domains/shared_wallet.rs:shared_wallet_apply",
+      "sourceImplementation": "present",
+      "callerWiring": {
+        "rustCore": "wired",
+        "macos": "wired",
+        "windows": "wired",
+        "linux": "wired"
+      },
+      "behavioralVerification": {
+        "overallStatus": "awaiting_behavioral_verification",
+        "requiredPlatforms": [
+          "macos",
+          "windows",
+          "linux"
+        ],
+        "trackedFiles": [
+          "core/crates/cloak-core/src/credentials.rs",
+          "core/crates/cloak-core/src/shared_wallet.rs",
+          "core/crates/cloak-core/src/shared_wallet/backup.rs",
+          "core/crates/cloak-core/src/shared_wallet/tests.rs",
+          "core/crates/cloak-core/src/storage.rs",
+          "desktop/Cargo.lock",
+          "desktop/crates/cloak-desktop-service/src/domains/shared_wallet.rs",
+          "desktop/crates/cloak-desktop/src/spheres/cloud.rs",
+          "desktop/crates/cloak-desktop/src/spheres/cloud/overview/wallet_center.rs",
+          "desktop/crates/cloak-desktop/src/spheres/cloud/overview/wallet_center/editor.rs"
+        ],
+        "liveFilesSha256": "sha256:12463a773cfc0e9612545053cce191f666f459a5ebb680239a3f5209e1d1221b",
+        "platforms": {
+          "macos": {
+            "status": "awaiting_behavioral_verification",
+            "expectedFilesSha256": "sha256:12463a773cfc0e9612545053cce191f666f459a5ebb680239a3f5209e1d1221b",
+            "command": null,
+            "suite": null,
+            "configuration": null,
+            "candidateCommitSha": null
+          },
+          "windows": {
+            "status": "awaiting_behavioral_verification",
+            "expectedFilesSha256": "sha256:12463a773cfc0e9612545053cce191f666f459a5ebb680239a3f5209e1d1221b",
+            "command": null,
+            "suite": null,
+            "configuration": null,
+            "candidateCommitSha": null
+          },
+          "linux": {
+            "status": "awaiting_behavioral_verification",
+            "expectedFilesSha256": "sha256:12463a773cfc0e9612545053cce191f666f459a5ebb680239a3f5209e1d1221b",
+            "command": null,
+            "suite": null,
+            "configuration": null,
+            "candidateCommitSha": null
+          }
+        }
+      },
+      "releasedArtifactAvailability": {
+        "released": false,
+        "artifact": null,
+        "note": "Not yet bound to a signed shipped release artifact; source-tree version strings do not establish release availability."
+      },
+      "verificationEvidence": [
+        "desktop/Cargo.lock",
+        "core/crates/cloak-core/src/credentials.rs",
+        "core/crates/cloak-core/src/storage.rs",
+        "core/crates/cloak-core/src/shared_wallet.rs",
+        "core/crates/cloak-core/src/shared_wallet/backup.rs",
+        "core/crates/cloak-core/src/shared_wallet/tests.rs",
+        "desktop/crates/cloak-desktop-service/src/domains/shared_wallet.rs",
+        "desktop/crates/cloak-desktop/src/spheres/cloud.rs",
+        "desktop/crates/cloak-desktop/src/spheres/cloud/overview/wallet_center.rs",
+        "desktop/crates/cloak-desktop/src/spheres/cloud/overview/wallet_center/editor.rs"
+      ],
+      "statusTier": "implemented",
+      "releaseDeltaNote": "Source only. Owner-reviewed address creation, backup, recovery and per-app EVM account selection."
+    },
+    {
+      "id": "shared_wallet_agent_access",
+      "pillar": "Private Funds",
+      "platform": "cross_platform_desktop",
+      "release": "source",
+      "featureGate": "none",
+      "runtimePackDependency": null,
+      "defaultState": "denied_until_owner_grant",
+      "enforcementSite": "core/crates/cloak-door/src/context_api/shared_wallet.rs:dispatch",
+      "sourceImplementation": "present",
+      "callerWiring": {
+        "rustCore": "wired",
+        "macos": "wired",
+        "windows": "wired",
+        "linux": "wired"
+      },
+      "behavioralVerification": {
+        "overallStatus": "awaiting_behavioral_verification",
+        "requiredPlatforms": [
+          "macos",
+          "windows",
+          "linux"
+        ],
+        "trackedFiles": [
+          "core/crates/cloak-core/src/credentials.rs",
+          "core/crates/cloak-core/src/shared_wallet.rs",
+          "core/crates/cloak-core/src/shared_wallet/backup.rs",
+          "core/crates/cloak-core/src/shared_wallet/tests.rs",
+          "core/crates/cloak-core/src/storage.rs",
+          "core/crates/cloak-core/src/wallet_access.rs",
+          "core/crates/cloak-door/src/context_api.rs",
+          "core/crates/cloak-door/src/context_api/shared_wallet.rs",
+          "core/crates/cloak-door/src/context_api/tests/wallet_access.rs",
+          "core/crates/cloak-door/src/server/connected_apps.rs",
+          "desktop/Cargo.lock",
+          "desktop/crates/cloak-desktop-service/src/domains/context_backend.rs",
+          "desktop/crates/cloak-desktop-service/src/domains/shared_wallet.rs",
+          "desktop/crates/cloak-desktop/src/spheres/cloud.rs",
+          "desktop/crates/cloak-desktop/src/spheres/cloud/overview/wallet_center.rs",
+          "desktop/crates/cloak-desktop/src/spheres/cloud/overview/wallet_center/editor.rs",
+          "desktop/crates/cloak-desktop/src/spheres/cloud/overview/wallet_center/permissions.rs"
+        ],
+        "liveFilesSha256": "sha256:6e330ac0d9236e3779efa2dcd0979712f89d8ccc4cd4b5a18b7e98f1bb28683e",
+        "platforms": {
+          "macos": {
+            "status": "awaiting_behavioral_verification",
+            "expectedFilesSha256": "sha256:6e330ac0d9236e3779efa2dcd0979712f89d8ccc4cd4b5a18b7e98f1bb28683e",
+            "command": null,
+            "suite": null,
+            "configuration": null,
+            "candidateCommitSha": null
+          },
+          "windows": {
+            "status": "awaiting_behavioral_verification",
+            "expectedFilesSha256": "sha256:6e330ac0d9236e3779efa2dcd0979712f89d8ccc4cd4b5a18b7e98f1bb28683e",
+            "command": null,
+            "suite": null,
+            "configuration": null,
+            "candidateCommitSha": null
+          },
+          "linux": {
+            "status": "awaiting_behavioral_verification",
+            "expectedFilesSha256": "sha256:6e330ac0d9236e3779efa2dcd0979712f89d8ccc4cd4b5a18b7e98f1bb28683e",
+            "command": null,
+            "suite": null,
+            "configuration": null,
+            "candidateCommitSha": null
+          }
+        }
+      },
+      "releasedArtifactAvailability": {
+        "released": false,
+        "artifact": null,
+        "note": "Not yet bound to a signed shipped release artifact; source-tree version strings do not establish release availability."
+      },
+      "verificationEvidence": [
+        "desktop/Cargo.lock",
+        "core/crates/cloak-core/src/credentials.rs",
+        "core/crates/cloak-core/src/storage.rs",
+        "core/crates/cloak-core/src/shared_wallet.rs",
+        "core/crates/cloak-core/src/shared_wallet/backup.rs",
+        "core/crates/cloak-core/src/shared_wallet/tests.rs",
+        "desktop/crates/cloak-desktop-service/src/domains/shared_wallet.rs",
+        "desktop/crates/cloak-desktop/src/spheres/cloud.rs",
+        "desktop/crates/cloak-desktop/src/spheres/cloud/overview/wallet_center.rs",
+        "desktop/crates/cloak-desktop/src/spheres/cloud/overview/wallet_center/editor.rs",
+        "desktop/crates/cloak-desktop/src/spheres/cloud/overview/wallet_center/permissions.rs",
+        "desktop/crates/cloak-desktop-service/src/domains/context_backend.rs",
+        "core/crates/cloak-core/src/wallet_access.rs",
+        "core/crates/cloak-door/src/server/connected_apps.rs",
+        "core/crates/cloak-door/src/context_api.rs",
+        "core/crates/cloak-door/src/context_api/shared_wallet.rs",
+        "core/crates/cloak-door/src/context_api/tests/wallet_access.rs"
+      ],
+      "statusTier": "implemented",
+      "releaseDeltaNote": "Source only. Expiring local app grants expose selected Base addresses and optional unsigned USDC drafts. No agent signing or execution."
+    },
+    {
+      "id": "starfish_native_wallet",
+      "pillar": "Private Funds",
+      "platform": "cross_platform_desktop",
+      "release": "source",
+      "featureGate": "pack-private-crypto",
+      "runtimePackDependency": null,
+      "defaultState": "owner_setup_required",
+      "enforcementSite": "desktop/crates/cloak-desktop-service/src/domains/wallet_review/starfish_wallet.rs:starfish_wallet",
+      "sourceImplementation": "present",
+      "callerWiring": {
+        "rustCore": "pending",
+        "macos": "pending",
+        "windows": "pending",
+        "linux": "pending"
+      },
+      "behavioralVerification": {
+        "overallStatus": "awaiting_behavioral_verification",
+        "requiredPlatforms": [
+          "macos",
+          "windows",
+          "linux"
+        ],
+        "trackedFiles": [
+          "core/crates/cloak-core/src/credentials.rs",
+          "core/crates/cloak-core/src/shared_wallet.rs",
+          "core/crates/cloak-core/src/shared_wallet/backup.rs",
+          "core/crates/cloak-core/src/shared_wallet/tests.rs",
+          "core/crates/cloak-core/src/starfish_live/history.rs",
+          "core/crates/cloak-core/src/storage.rs",
+          "desktop/Cargo.lock",
+          "desktop/crates/cloak-desktop-service/src/domains/wallet_review/starfish_wallet.rs",
+          "desktop/crates/cloak-desktop/src/spheres/private_funds/tacit/wallet.rs",
+          "desktop/crates/cloak-desktop/src/spheres/private_funds/tacit/wallet/native.rs",
+          "wallet/starfish-native/Cargo.toml",
+          "wallet/starfish-native/src/backup.rs",
+          "wallet/starfish-native/src/lib.rs",
+          "wallet/starfish-native/src/recovery.rs",
+          "wallet/starfish-native/src/replay.rs",
+          "wallet/starfish-native/src/spend.rs",
+          "wallet/starfish-native/src/vault.rs"
+        ],
+        "liveFilesSha256": "sha256:b6d7e2cbfd6cba360d3be6dceffb80879a1d034daf3accdb1cece8539be2c3ee",
+        "platforms": {
+          "macos": {
+            "status": "awaiting_behavioral_verification",
+            "expectedFilesSha256": "sha256:b6d7e2cbfd6cba360d3be6dceffb80879a1d034daf3accdb1cece8539be2c3ee",
+            "command": null,
+            "suite": null,
+            "configuration": null,
+            "candidateCommitSha": null
+          },
+          "windows": {
+            "status": "awaiting_behavioral_verification",
+            "expectedFilesSha256": "sha256:b6d7e2cbfd6cba360d3be6dceffb80879a1d034daf3accdb1cece8539be2c3ee",
+            "command": null,
+            "suite": null,
+            "configuration": null,
+            "candidateCommitSha": null
+          },
+          "linux": {
+            "status": "awaiting_behavioral_verification",
+            "expectedFilesSha256": "sha256:b6d7e2cbfd6cba360d3be6dceffb80879a1d034daf3accdb1cece8539be2c3ee",
+            "command": null,
+            "suite": null,
+            "configuration": null,
+            "candidateCommitSha": null
+          }
+        }
+      },
+      "releasedArtifactAvailability": {
+        "released": false,
+        "artifact": null,
+        "note": "Not yet bound to a signed shipped release artifact; source-tree version strings do not establish release availability."
+      },
+      "verificationEvidence": [
+        "desktop/Cargo.lock",
+        "core/crates/cloak-core/src/credentials.rs",
+        "core/crates/cloak-core/src/storage.rs",
+        "core/crates/cloak-core/src/shared_wallet.rs",
+        "core/crates/cloak-core/src/shared_wallet/backup.rs",
+        "core/crates/cloak-core/src/shared_wallet/tests.rs",
+        "wallet/starfish-native/Cargo.toml",
+        "wallet/starfish-native/src/lib.rs",
+        "wallet/starfish-native/src/replay.rs",
+        "wallet/starfish-native/src/spend.rs",
+        "wallet/starfish-native/src/recovery.rs",
+        "wallet/starfish-native/src/backup.rs",
+        "wallet/starfish-native/src/vault.rs",
+        "desktop/crates/cloak-desktop-service/src/domains/wallet_review/starfish_wallet.rs",
+        "desktop/crates/cloak-desktop/src/spheres/private_funds/tacit/wallet.rs",
+        "desktop/crates/cloak-desktop/src/spheres/private_funds/tacit/wallet/native.rs",
+        "core/crates/cloak-core/src/starfish_live/history.rs"
+      ],
+      "statusTier": "implemented",
+      "releaseDeltaNote": "Source only. Native note scans, spend proofs and recovery preparation require user setup. The owner can initialize Starfish from a selected EVM account. No submission."
+    },
     {
       "id": "strict_offline_pauses_updates",
       "pillar": "Security & Updates",
@@ -198,11 +475,11 @@
           "app/Sources/RegentsCloak/ConnectedApps/AgentHomeView.swift",
           "core/crates/cloak-core/src/agent_home.rs"
         ],
-        "liveFilesSha256": "sha256:a4d8b59860715b27663c9eaa6cf3ea71426fc3287b3bf96748daacea26b36c65",
+        "liveFilesSha256": "sha256:fabd54d7df73a370e9761e5b466a6affd1d9f306186946e0d1128b431eedbba4",
         "platforms": {
           "rust_core": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:a4d8b59860715b27663c9eaa6cf3ea71426fc3287b3bf96748daacea26b36c65",
+            "expectedFilesSha256": "sha256:fabd54d7df73a370e9761e5b466a6affd1d9f306186946e0d1128b431eedbba4",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -210,7 +487,7 @@
           },
           "macos": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:a4d8b59860715b27663c9eaa6cf3ea71426fc3287b3bf96748daacea26b36c65",
+            "expectedFilesSha256": "sha256:fabd54d7df73a370e9761e5b466a6affd1d9f306186946e0d1128b431eedbba4",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -261,11 +538,11 @@
           "core/crates/cloak-core/src/agent_home.rs",
           "core/crates/cloak-core/src/approval_contract.rs"
         ],
-        "liveFilesSha256": "sha256:22a492c6a67645c0250d510b5b09af2baa3824ec69d7b9b24207f634d7332dcb",
+        "liveFilesSha256": "sha256:0f14f6719d19f099ebc8204e389ee08b1e93c1293e2909abe47492010440ac2f",
         "platforms": {
           "rust_core": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:22a492c6a67645c0250d510b5b09af2baa3824ec69d7b9b24207f634d7332dcb",
+            "expectedFilesSha256": "sha256:0f14f6719d19f099ebc8204e389ee08b1e93c1293e2909abe47492010440ac2f",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -273,7 +550,7 @@
           },
           "macos": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:22a492c6a67645c0250d510b5b09af2baa3824ec69d7b9b24207f634d7332dcb",
+            "expectedFilesSha256": "sha256:0f14f6719d19f099ebc8204e389ee08b1e93c1293e2909abe47492010440ac2f",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -384,7 +661,7 @@
         "trackedFiles": [
           "core/crates/cloak-core/src/route_eligibility.rs"
         ],
-        "liveFilesSha256": "sha256:b69b52179efac1be4259cd0be3ef9c9333c59a701f4249b02154cf15e8f17e30",
+        "liveFilesSha256": "sha256:e25d77a159bf81a39c40a0f42feb75d99525d6487a425fa6842ec535661606b5",
         "platforms": {}
       },
       "releasedArtifactAvailability": {
@@ -535,7 +812,7 @@
         "trackedFiles": [
           "core/crates/cloak-core/src/models.rs"
         ],
-        "liveFilesSha256": "sha256:bc73d5767acc14a6d33a6837146df550f23b1231fc8686fe6d9d68271b437880",
+        "liveFilesSha256": "sha256:7a25193c6a2a3660e2c5c440ea40d1fd1a7c1e0bb153b9e19cf00091ad146a6a",
         "platforms": {}
       },
       "releasedArtifactAvailability": {
@@ -581,11 +858,11 @@
           "core/crates/cloak-door/src/server.rs",
           "windows/src/views/ChatView.tsx"
         ],
-        "liveFilesSha256": "sha256:8384590e7667bdb4c09ef865649a8c64798c6f21cbd1c89d3adbf3070bda5026",
+        "liveFilesSha256": "sha256:4ffa542d4e77a9caba2dd0ead461576e2fed1a946828b3f944a986f639184ddc",
         "platforms": {
           "rust_core": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:8384590e7667bdb4c09ef865649a8c64798c6f21cbd1c89d3adbf3070bda5026",
+            "expectedFilesSha256": "sha256:4ffa542d4e77a9caba2dd0ead461576e2fed1a946828b3f944a986f639184ddc",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -593,7 +870,7 @@
           },
           "macos": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:8384590e7667bdb4c09ef865649a8c64798c6f21cbd1c89d3adbf3070bda5026",
+            "expectedFilesSha256": "sha256:4ffa542d4e77a9caba2dd0ead461576e2fed1a946828b3f944a986f639184ddc",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -601,7 +878,7 @@
           },
           "windows": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:8384590e7667bdb4c09ef865649a8c64798c6f21cbd1c89d3adbf3070bda5026",
+            "expectedFilesSha256": "sha256:4ffa542d4e77a9caba2dd0ead461576e2fed1a946828b3f944a986f639184ddc",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -609,7 +886,7 @@
           },
           "linux": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:8384590e7667bdb4c09ef865649a8c64798c6f21cbd1c89d3adbf3070bda5026",
+            "expectedFilesSha256": "sha256:4ffa542d4e77a9caba2dd0ead461576e2fed1a946828b3f944a986f639184ddc",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -630,6 +907,90 @@
       ],
       "statusTier": "implemented",
       "releaseDeltaNote": "Shared local-first Paranoid Mode status, single abstract question consultation, quasi-identifier disclosure review with interactive fact removal, single-worker bounded cover traffic, ApprovalBindingV3 spend lifecycle, and ObservationReceiptV2 local receipts wired across Rust, macOS, Windows 11, and Linux. Anonymous zkAPI payments remain macOS-only with no weaker substitute on Windows or Linux."
+    },
+    {
+      "id": "tacit_pay_review",
+      "pillar": "Private Funds",
+      "platform": "cross_platform_desktop",
+      "release": "source",
+      "featureGate": "pack-private-crypto (desktop panel)",
+      "runtimePackDependency": null,
+      "defaultState": "offline_review_only",
+      "enforcementSite": "core/crates/cloak-door/src/context_api/tacit_pay.rs",
+      "sourceImplementation": "present",
+      "callerWiring": {
+        "rustCore": "wired",
+        "macos": "wired",
+        "windows": "wired",
+        "linux": "wired"
+      },
+      "behavioralVerification": {
+        "overallStatus": "awaiting_behavioral_verification",
+        "requiredPlatforms": [
+          "rust_core",
+          "macos",
+          "windows",
+          "linux"
+        ],
+        "trackedFiles": [
+          "core/crates/cloak-core/src/permissions.rs",
+          "core/crates/cloak-core/src/tacit_pay.rs",
+          "core/crates/cloak-core/tests/tacit_pay.rs",
+          "core/crates/cloak-door/src/context_api.rs",
+          "core/crates/cloak-door/src/context_api/tacit_pay.rs",
+          "core/crates/cloak-door/tests/tacit_review_gate.rs",
+          "desktop/crates/cloak-desktop/src/spheres/private_funds/state.rs",
+          "desktop/crates/cloak-desktop/src/spheres/private_funds/tacit.rs",
+          "reference/fixtures/tacit-pay.v1.json"
+        ],
+        "liveFilesSha256": "sha256:e51685453ec207cd157d3796469c3fd2fdc6457c751fc5db47d66e9b52fafb6c",
+        "platforms": {
+          "rust_core": {
+            "status": "awaiting_behavioral_verification",
+            "expectedFilesSha256": "sha256:e51685453ec207cd157d3796469c3fd2fdc6457c751fc5db47d66e9b52fafb6c",
+            "command": null,
+            "suite": null,
+            "configuration": null,
+            "candidateCommitSha": null
+          },
+          "macos": {
+            "status": "awaiting_behavioral_verification",
+            "expectedFilesSha256": "sha256:e51685453ec207cd157d3796469c3fd2fdc6457c751fc5db47d66e9b52fafb6c",
+            "command": null,
+            "suite": null,
+            "configuration": null,
+            "candidateCommitSha": null
+          },
+          "windows": {
+            "status": "awaiting_behavioral_verification",
+            "expectedFilesSha256": "sha256:e51685453ec207cd157d3796469c3fd2fdc6457c751fc5db47d66e9b52fafb6c",
+            "command": null,
+            "suite": null,
+            "configuration": null,
+            "candidateCommitSha": null
+          },
+          "linux": {
+            "status": "awaiting_behavioral_verification",
+            "expectedFilesSha256": "sha256:e51685453ec207cd157d3796469c3fd2fdc6457c751fc5db47d66e9b52fafb6c",
+            "command": null,
+            "suite": null,
+            "configuration": null,
+            "candidateCommitSha": null
+          }
+        }
+      },
+      "releasedArtifactAvailability": {
+        "released": false,
+        "artifact": null,
+        "note": "Not yet bound to a signed shipped release artifact; source-tree version strings do not establish release availability."
+      },
+      "verificationEvidence": [
+        "core/crates/cloak-core/tests/tacit_pay.rs",
+        "core/crates/cloak-door/tests/tacit_review_gate.rs",
+        "reference/fixtures/tacit-pay.v1.json"
+      ],
+      "statusTier": "implemented",
+      "releaseDeltaNote": "Offline ETH draft comparison only. Separate local check and inbox grants confer no wallet access."
     },
     {
       "id": "visa_local_workspace",
@@ -789,7 +1150,7 @@
       "verificationStatus": "none",
       "executionLocation": "directCloudHost",
       "accountLinkage": "singleWallet",
-      "retentionKind": "zeroRetentionContract",
+      "retentionKind": "zeroRetentionByModel",
       "cancellationSemantics": "nonCancellableOnceAccepted",
       "supportedPlatforms": {
         "macos": true,
@@ -827,7 +1188,7 @@
       "verificationStatus": "none",
       "executionLocation": "directCloudHost",
       "accountLinkage": "accountApiKey",
-      "retentionKind": "zeroRetentionContract",
+      "retentionKind": "zeroRetentionByModel",
       "cancellationSemantics": "streamAbortBestEffort",
       "supportedPlatforms": {
         "macos": true,
@@ -846,7 +1207,7 @@
       "verificationStatus": "none",
       "executionLocation": "directCloudHost",
       "accountLinkage": "singleWallet",
-      "retentionKind": "zeroRetentionContract",
+      "retentionKind": "zeroRetentionByModel",
       "cancellationSemantics": "streamAbortBestEffort",
       "supportedPlatforms": {
         "macos": true,

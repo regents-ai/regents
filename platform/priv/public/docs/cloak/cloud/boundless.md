@@ -2,6 +2,10 @@
 
 **Mac beta.** Choose **Base** or **Tempo** before browsing models. Both use the same Boundless address, with separate balances on each network. **Copy** copies the full address. **Export** reveals the private key after verification. If a payment is pending after a restart, check its receipt before sending another request. The Tempo spending limit applies across Chat, Nanocode and connected apps.
 
+- In **Cloud → Wallets**, changing the Boundless address ends the spending session for Base and Tempo. Review any queued request again before paying.
+- **Cloud Activity** shows the upfront amount until the final cost is known. If Base asks for a transaction hash, supply the hash for the existing payment. Check the outcome before retrying.
+- Use the **ZDR** filter to find eligible models across Base, Tempo and API key connections.
+
 **[Boundless](https://boundless.network)** gives you frontier cloud models—including **Anthropic Claude** and top reasoning models—inside Cloak across three rails: **Tempo `USDC.e` (MPP)**, **Base `USDC` (x402)**, and a **Boundless API Key**. Pay per prompt without a card or subscription, or save **20% on prepaid Boundless LLM plans** with promo code **`CLOAK`** ([claim 20% off](https://inference.boundless.network/plans?promo=CLOAK))—all behind Cloak's automatic secret blocking, local PII masking, and optional Tor routing.
 
 **Zero data retention (ZDR)** depends on the model. Boundless discards prompts and replies, but some upstream providers can retain them. Check [Boundless’s model exceptions](https://inference.boundless.network/docs/zdr-privacy) or look for `"data_retention": "zdr"` in `/v1/models`. This applies to Base, Tempo and API keys. Billing records are separate.

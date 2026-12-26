@@ -1,6 +1,17 @@
 > **Cloak 0.11.x guide** · [Mac {{cloak_docs_release}}](/docs/cloak#mac-beta)
 
-**Mac beta.** In **Private → Tacit**, check the network and local verification status before using a bookmark. A bookmark records local progress. It does not confirm settlement. Aztec requires its optional helper.
+## Mac beta · Tacit
+
+1. Open **Money → Tacit**. Start with a disposable test identity. Create an independent Starfish wallet, restore a backup or verify an Ethereum account. Each profile holds one Starfish wallet.
+2. Choose **Back up…** and save the encrypted `.cloakstar` file. Store its password separately. Keep the original wallet until you’ve checked recovery. Use only one copy at a time.
+3. In **Receive**, confirm the address fingerprint. Connect Tor and choose **Scan notes**. If Tor disconnects, reconnect and scan again.
+4. Choose **Deposit**, **Send** or **Withdraw**. Check the asset, amount, destination and fee. Only the owner can approve an export. A local agent with permission can prepare a draft.
+
+For **Tacit Pay**, check the address and ETH amount offline. If an agent sent a draft to your Inbox, compare the codes before continuing.
+
+**Keep exported proofs private.** Someone with a proof may be able to spend the notes. An export does not sign, broadcast or confirm a transfer. After cancelling or interrupting an export, check saved files and reserved notes before trying again. [Read the Starfish recovery guide](https://github.com/regents-ai/cloak/blob/0.12.0-beta.4-2670/docs/tacit.md).
+
+## Previews in 0.11.x
 
 Cloak's **Private** workspace includes four public testnet/preview rails in **Mac `0.11.5 (1517)` Stable & Beta**—**Aztec Private preview (`zk.money`)**, **Zama Confidential Tokens (Sepolia)**, **SEAL (Sepolia)**, and **Tacit & STARFISH V2**—while keeping **mainnet execution compile-locked off** across every preview rail and keeping optional Aztec/SEAL/PQ runtime-pack binaries strictly excluded from production `Cloak.app` bundles (`scripts/verify_prod_exclusion.py`).
 

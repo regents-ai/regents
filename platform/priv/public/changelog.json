@@ -3331,6 +3331,24 @@
       "label": "Cloak",
       "releases": [
         {
+          "id": "desktop-0-12-0-beta-4",
+          "date": "2026-12-26",
+          "version": "Mac 0.12.0-beta.4 (2670)",
+          "title": "Choose a wallet for each app and keep your Quill drafts",
+          "summary": "On Mac beta 3, choose Check for Updates, Download, then Install and Restart. On beta 1 or 2, open the verified installer, quit Cloak and replace it in Applications.",
+          "improvements": [
+            "Look for Quill’s pixel feather in the sidebar. Dark mode uses deeper blue buttons with white labels.",
+            "Open Cloud → Wallets to share one Ethereum address across apps or keep separate addresses. Back up each wallet separately.",
+            "In Money → Tacit, scan over Tor and review a Starfish transfer. Cloak can export a proof for you to keep private. Signing and broadcasting are separate.",
+            "Pause app requests from the menu bar, check a local model’s disk requirements and compare saved Yukon results."
+          ],
+          "fixes": [
+            "Keep your draft when a file needs attention. Preview attachments with the same name before removing one.",
+            "Changing your Boundless wallet ends the previous spending session for both Base and Tempo. Check a pending payment in Cloud Activity before retrying.",
+            "Check Status can find completed Privacy Pools transfers after they leave the pending list."
+          ]
+        },
+        {
           "id": "desktop-0-12-0-beta-3",
           "date": "2026-12-26",
           "version": "Mac 0.12.0-beta.3 (2643)",

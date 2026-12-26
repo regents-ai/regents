@@ -1,5 +1,7 @@
 > **Cloak 0.11.x guide** · [Mac {{cloak_docs_release}}](/docs/cloak#mac-beta)
 
+**Mac beta.** In **Money → Privacy Pools**, choose **Check Status** for an interrupted transfer. Check its result even if it has left the pending list. Wait for a confirmed outcome before starting another transfer.
+
 [Privacy Pools v2](https://docs.privacypools.com/introduction/what-is-pp-v2) lets you prove a deposit belongs to an eligible set without naming that deposit in a normal withdrawal. Funding and withdrawal transactions still leave public records.
 
 > **Beta Terms, BN254 Advisory & On-Demand Runtime:** Privacy Pools v2 activates only after accepting Cloak's offline **Beta Terms** modal and verifying the on-demand `91 MB` **`anon_funds_ppv2`** runtime pack (`@0xbow/privacy-pools-v2-sdk@1.1.0`, SHA-256 + Apple-notarized). Keeping the Groth16 node worker external preserves `Cloak.app`'s clean production posture (`PROD_EXCLUSION_OK`). Because Privacy Pools v2 uses Groth16 proofs over BN254, Cloak surfaces the December 6, 2026 [Ethereum Foundation BN254 security warning ↗](https://blog.ethereum.org/2026/12/06/bn254-security-warning) directly in the wallet and recommends keeping shielded balances modest.

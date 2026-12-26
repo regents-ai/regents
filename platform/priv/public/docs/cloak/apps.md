@@ -6,7 +6,9 @@
 - Check the app’s permissions and spending limit. To keep work on the Mac, choose a local model for the task. Approve the provider and model before using Cloud.
 - Follow each worker in Chat. In **Quill → Agents**, review requests or stop one worker. A second opinion gets a separate question without your tools or project files.
 - In **Apps**, pause just that app or remove its tools-only connection to revoke its key. After a port change, use the address shown in Apps.
-- In **MCP Hub**, preview the servers and protected fields before importing.
+- In **MCP Hub**, preview the servers and protected fields before importing. If the Connected Apps port changes, check the updated Codex profile before running its setup command.
+- For a Regents skill edit, use `cloak_regents_skill_check` to review changes and check for sensitive text before requesting a paid evaluation.
+- To let an app see a Base address or draft a USDC payment for 24 hours, open **Cloud → Wallets → Agents → Grant access**. Choose the app, account and permission. Review drafts in **Proposals** or revoke access in **Permissions**. Only you can approve a payment.
 
 **Cloak Incognito** lets a coding assistant use a local model or a cloud provider through `http://127.0.0.1:8742`. It accepts local clients only. An assistant can still contact other services outside Cloak's inference proxy.
 

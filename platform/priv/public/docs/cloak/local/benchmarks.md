@@ -1,5 +1,7 @@
 > **Cloak 0.11.x guide** · [Mac {{cloak_docs_release}}](/docs/cloak#mac-beta)
 
+**Mac beta.** In **Local → Benchmarks**, open **HorizonKV** to compare memory use and speed. Use runs with the same model and settings. Selecting a report lets you review it before comparing results.
+
 **Cloak Benchmarks** lets you measure real local AI speed, peak memory, time-to-first-token, and optional task evals on your own computer—then publish a cryptographically signed **`cloak-bench/1`** receipt to the public leaderboard at **[regents.sh/cloak/benchmarks](/cloak/benchmarks)** with zero prompt data uploaded.
 
 > **Status (`0.11.0` Beta):** The public leaderboard, API (`GET|POST /api/v1/cloak/benchmarks`), machine cards, and PNG share cards live on `regents.sh/cloak/benchmarks`; the desktop runner (**Local → Models → Benchmarks** on macOS and `cloak bench` in the shared Rust CLI) is live on Cloak `0.11.0` Beta (`origin/beta`).
