@@ -1,5 +1,7 @@
 > **Cloak 0.11.x guide** · [Mac {{cloak_docs_release}}](/docs/cloak#mac-beta)
 
+**Mac beta.** After upgrading from 0.11.12, open an earlier note to check its edited transcript and any actions you saved or dismissed.
+
 **Voice Notes** (**Local → Voice & Media → Voice Notes**, plus inline **Voice** dictation in **Chat** and **Quick Bar**) turns spoken thoughts, meetings, and imported audio or video files into searchable transcripts, structured summaries, and action items **100% offline**. Zero audio bytes and zero transcript bytes ever touch a cloud server unless you explicitly copy text into a cloud thread yourself.
 
 > Transcribe locally, then check names, dates and commitments against the recording. Review the audience and remove private details before sharing a summary.

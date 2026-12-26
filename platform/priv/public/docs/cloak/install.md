@@ -4,13 +4,26 @@ Regents Cloak ships native installers for **macOS** (Apple silicon), **Windows**
 
 ## Mac beta
 
-**{{cloak_docs_release}}** is for Apple silicon. Finish running tasks and back up your data first.
+**{{cloak_docs_release}}** runs on Apple silicon with macOS 15 or later. Finish active tasks and back up your data first.
 
-- **From beta 1 (2581)** — In Settings, open **Updates**, choose **Beta** and click **Check Now**. Choose **Download & Verify**. When the download is verified, open the installer. Quit Cloak, drag the new copy to Applications and reopen it. Confirm build **2623** in Updates. Your existing beta chats do not need to be imported again.
-- **From 0.11.x** — In **Settings → General → Update Channel**, choose **Beta**, then **Check for Updates**. The **Current Stable** line still shows the stable release.
-- **Manual download** — Open the [Mac beta release](https://github.com/regents-ai/cloak/releases/tag/0.12.0-beta.2-2623) and download `Regents-Cloak-0.12.0-beta.2-2623.dmg`. If verification fails, keep the installed copy and download the disk image again.
+**Upgrading from beta 2 (2623) or beta 1 (2581)**
 
-Moving from 0.11.x? In the beta, open **Local → Archive → Chats from Cloak 0.11.x**. Leave **Source folder** blank for the default location and choose **Import chats**. Reopen a conversation to check the copy. Keep your originals. Check each model, provider, wallet and app permission separately before resuming work.
+1. Open **Settings → Updates**. Choose **Beta** and click **Check Now**.
+2. Select **Download & Verify**. Wait for **Update verified**, then open the verified installer.
+3. Quit Cloak. Drag the new copy to **Applications**, choose **Replace**, then open Cloak from **Applications**.
+4. Check for **0.12.0-beta.3 (2643)** in Updates. Your existing beta profile stays in place.
+
+**Future updates from beta 3** use **Check for Updates → Download → Install and Restart**. Open **Checksum Verified** to see how to compare the installer with GitHub. If Cloak cannot verify the download, keep your current app and retry.
+
+**Manual download** · [Get the Mac beta](https://github.com/regents-ai/cloak/releases/tag/0.12.0-beta.3-2643). To check a copy in Downloads, run this command in Terminal and compare all 64 characters with the matching filename in [SHA256SUMS.txt](https://github.com/regents-ai/cloak/releases/download/0.12.0-beta.3-2643/SHA256SUMS.txt).
+
+```sh
+shasum -a 256 ~/Downloads/Regents-Cloak-0.12.0-beta.3-2643.dmg
+```
+
+**From 0.11.x** · In **Settings → General → Update Channel**, choose **Beta**, then **Check for Updates**. The **Current Stable** line still shows the stable release.
+
+After upgrading, open **Local → Archive → Chats from Cloak 0.11.x**. Leave **Source folder** blank for the default location and choose **Import chats**. Reopen a conversation to check the copy. Keep your originals. Check **Local → Backup & Restore** for encrypted history and saved connections. Restored connections start paused. Review each app’s permissions and spending limit before resuming it.
 
 The rest of this guide describes 0.11.x.
 

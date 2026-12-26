@@ -2,6 +2,7 @@
 
 **Mac beta.** Start with one app. During setup, choose **Connect Agents**. Later, open **Apps → Coding Agents** and choose **Add MCP** for the tool you want. Review the connection before adding it. This adds Cloak tools without switching the coding agent’s model. Restart the coding tool if needed. For Antigravity, run `agy mcp list` to check that Cloak appears.
 
+- Restoring a saved connection in **Local → Backup & Restore** leaves it paused. Resume only the apps you want to use.
 - Check the app’s permissions and spending limit. To keep work on the Mac, choose a local model for the task. Approve the provider and model before using Cloud.
 - Follow each worker in Chat. In **Quill → Agents**, review requests or stop one worker. A second opinion gets a separate question without your tools or project files.
 - In **Apps**, pause just that app or remove its tools-only connection to revoke its key. After a port change, use the address shown in Apps.

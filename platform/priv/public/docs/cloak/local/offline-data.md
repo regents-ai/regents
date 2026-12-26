@@ -1,5 +1,7 @@
 > **Cloak 0.11.x guide** · [Mac {{cloak_docs_release}}](/docs/cloak#mac-beta)
 
+**Mac beta.** In **Local → Backup & Restore**, select the parts of an encrypted backup to restore. Reopen the restored notes and projects before removing any original copy.
+
 **Offline Data & Backups** (**Local → Offline Packs**) turns Cloak into a self-contained offline research station—letting you progressively download public encyclopedias, developer documentation, and legal/medical archives straight onto your drive, back up your encrypted Local knowledge to portable `.cloaklibrary` archives, and verify that everything works before you go off-grid.
 
 > Download the references you need while online. Add them to [Local Access](/docs/cloak/local/access), then open a cited passage offline. A library backup and a [wallet backup](/docs/cloak/wallets) cover different data.

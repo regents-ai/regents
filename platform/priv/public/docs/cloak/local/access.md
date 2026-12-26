@@ -1,5 +1,7 @@
 > **Cloak 0.11.x guide** · [Mac {{cloak_docs_release}}](/docs/cloak#mac-beta)
 
+**Mac beta.** In **Local Access**, choose whether local answers can use Calendar, Reminders or Contacts. Your Mac may also ask permission for each source.
+
 Start with the smallest folder that contains the material you need. In **Local → Offline Packs → Local Access**, approve the folder for a local chat. Check the active [project](/docs/cloak/local/projects) before searching.
 
 ## Find the actual source

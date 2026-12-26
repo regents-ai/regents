@@ -1,5 +1,7 @@
 > **Cloak 0.11.x guide** · [Mac {{cloak_docs_release}}](/docs/cloak#mac-beta)
 
+**Mac beta.** Check the deposit expiry, fees and automatic withdrawal setting. Review the destination before you confirm a withdrawal.
+
 **Anon Inference (`zkAPI`)** lets you pay for frontier cloud AI (including Anthropic Claude Sonnet and Opus tiers) from a single Ethereum Mainnet `ETH` deposit—**without giving the inference provider an email, account, reusable wallet address, or static API key**. Inspired by Vitalik Buterin's ['paranoid mode'](https://x.com/VitalikButerin/status/2111046730959433793) private AI stack and built on [Open Anonymity's zkAPI](https://zkapi.openanonymity.ai) ([github.com/ethereum/zkapi](https://github.com/ethereum/zkapi)), every single turn proves deposit ownership in zero knowledge inside a NIC-less Sealed Linux MicroVM and leases a brand-new one-time API key over an isolated Tor circuit.
 
 > **Platform Scope (macOS-Only Today):** **Anon Inference (`zkAPI` / `Anon only`) is currently supported on macOS (Apple Silicon) only (`zkapi_supported_on_platform == true` on macOS; `false` on Windows and Linux).** It is excluded from Cloak's 3-OS common desktop release promise until a verified Windows/Linux Sealed VM ships. Windows and Linux users should use [Local AI](/docs/cloak/local/models) or cross-OS cloud routes ([NEAR AI](/docs/cloak/cloud/near-ai), [Phala](/docs/cloak/cloud/phala), [Venice](/docs/cloak/cloud/venice), [Surplus](/docs/cloak/cloud/surplus), or [OpenGradient](/docs/cloak/cloud/opengradient)).
