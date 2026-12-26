@@ -17,9 +17,9 @@
       "stableUpdateFeed": "https://github.com/regents-ai/cloak/releases/latest/download/appcast.xml"
     },
     "macosBeta": {
-      "version": "0.12.0-beta.1",
+      "version": "0.12.0-beta.2",
       "channel": "beta",
-      "tag": "0.12.0-beta.1-2581"
+      "tag": "0.12.0-beta.2-2623"
     },
     "windows": {
       "version": "0.11.5",
