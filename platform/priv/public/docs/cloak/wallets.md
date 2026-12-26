@@ -1,5 +1,7 @@
 > **Cloak 0.11.x guide** · [Mac {{cloak_docs_release}}](/docs/cloak#mac-beta)
 
+**Mac beta.** When a supported wallet offers encrypted backup, save the file and keep its password separately. Restore only the accounts you need. Check the address and network before sending funds. Importing chats does not import wallets.
+
 Cloak stores wallet keys on your device. Regents cannot restore them for you. Before you move computers or clear app data, check every wallet you use.
 
 > **Security notice** — Cloak has not completed an independent security audit. The current Mac release is {{cloak_version}} ({{cloak_tag}}). Confirm the backup options in your installed build.

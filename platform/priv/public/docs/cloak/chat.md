@@ -1,6 +1,16 @@
 > **Cloak 0.11.x guide** · [Mac {{cloak_docs_release}}](/docs/cloak#mac-beta)
 
-**Mac beta.** Open the model picker, search by name and choose **Compare** on two models. To try a different model, remove one first. If saving fails, choose **Retry save** to keep the conversation without resending the question.
+**Mac beta.** Quill opens in Chat. Open the model picker, search by name and choose **Compare** on two models. Remove one to try a different model. If saving fails, choose **Retry save** to keep the conversation without resending the question.
+
+### Try Quill offline
+
+1. Open **Predict** in a saved chat with a local model. Choose **Conviction** for your own messages or **External Research** for completed model replies. Only new turns from the selected sources count.
+2. Select **Try sample markets**. With Conviction on, send “I think Atlas 4 will be public by January 31, 2030.” When the model finishes, return to Predict and check the quote. All sample markets are fictional.
+3. Check the forecast before saving it. Open **Memory** to correct or forget a saved forecast. Forgetting it leaves the chat in place.
+
+**Paper sizing** never places an order. **Load Coinbase markets** requests a public event list using the Coinbase CLI. It sends no chat text. **Open Coinbase** takes you to the panel in Private. See the [Quill walkthrough](https://github.com/regents-ai/cloak/blob/0.12.0-beta.2-2623/docs/quill.md) for what stays saved after a restart.
+
+### Chat in 0.11.x
 
 Open **Chat** with `⌘⌥1` on Mac or `Ctrl+Alt+1` on Windows and Linux. Check the selected model and where it runs before sending a message.
 

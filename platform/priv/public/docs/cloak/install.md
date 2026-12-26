@@ -4,13 +4,15 @@ Regents Cloak ships native installers for **macOS** (Apple silicon), **Windows**
 
 ## Mac beta
 
-To try **{{cloak_docs_release}}** on Apple silicon, open **Settings → General → Update Channel** in 0.11.x. Choose **Beta**, then **Check for Updates**. **Current Stable** shows the stable release even when you choose Beta. You can also [download the signed beta disk image](https://github.com/regents-ai/cloak/releases/tag/0.12.0-beta.1-2581).
+**{{cloak_docs_release}}** is for Apple silicon. Finish running tasks and back up your data first.
 
-1. Back up your data and finish any running tasks before updating.
-2. In the beta, open **Local → Archive → Chats from Cloak 0.11.x**. Leave **Source folder** blank for the default location. Choose **Import chats**.
-3. Check the import result and reopen a conversation. Cloak keeps the originals. Keep your backup and check model, privacy and app permissions before resuming work.
+- **From beta 1 (2581)** — In Settings, open **Updates**, choose **Beta** and click **Check Now**. Choose **Download & Verify**. When the download is verified, open the installer. Quit Cloak, drag the new copy to Applications and reopen it. Confirm build **2623** in Updates. Your existing beta chats do not need to be imported again.
+- **From 0.11.x** — In **Settings → General → Update Channel**, choose **Beta**, then **Check for Updates**. The **Current Stable** line still shows the stable release.
+- **Manual download** — Open the [Mac beta release](https://github.com/regents-ai/cloak/releases/tag/0.12.0-beta.2-2623) and download `Regents-Cloak-0.12.0-beta.2-2623.dmg`. If verification fails, keep the installed copy and download the disk image again.
 
-The chat import covers messages. Check each provider and wallet separately before using it. The steps below describe the 0.11.x release.
+Moving from 0.11.x? In the beta, open **Local → Archive → Chats from Cloak 0.11.x**. Leave **Source folder** blank for the default location and choose **Import chats**. Reopen a conversation to check the copy. Keep your originals. Check each model, provider, wallet and app permission separately before resuming work.
+
+The rest of this guide describes 0.11.x.
 
 ## Published Desktop Support Matrix & Scope Boundaries
 

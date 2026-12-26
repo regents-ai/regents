@@ -1,6 +1,6 @@
 > **Cloak 0.11.x guide** · [Mac {{cloak_docs_release}}](/docs/cloak#mac-beta)
 
-**Mac beta.** Browse providers offline. To let connected apps use Cloud, enable routing separately. **App backups** sets the order for apps without a pinned provider. A disconnected Tor route still needs to reconnect before it can carry a request.
+**Mac beta.** Browse providers offline. To let connected apps use Cloud, enable routing separately. **App backups** sets the order for apps without a pinned provider. A disconnected Tor route still needs to reconnect before it can carry a request. Search by name or choose a provider logo. Selecting a provider while routing is off keeps it off. Fluence requires zero retention. OffRouter uses prepaid credits and retention varies by host.
 
 **Cloud AI** (`⌘⌥3` / `Ctrl+Alt+3`) lets you compare remote providers and choose how to connect. Each provider has its own billing, account and privacy terms.
 

@@ -3331,6 +3331,24 @@
       "label": "Cloak",
       "releases": [
         {
+          "id": "desktop-0-12-0-beta-2",
+          "date": "2026-12-25",
+          "version": "Mac 0.12.0-beta.2 (2623)",
+          "title": "Review tasks and forecasts in Quill",
+          "summary": "On Mac beta 1, open Updates, choose Beta and select Check Now. In 0.11.x, choose Beta in Settings → General and select Check for Updates.",
+          "improvements": [
+            "Open Quill to chat, follow individual workers and review their proposed changes.",
+            "Try forecasts with sample markets. Correct a saved forecast in Memory. Paper sizing never places an order.",
+            "Add Cloak tools to selected coding agents without changing their models. Choose a local task or rotate new tasks through approved cloud models.",
+            "Browse providers by logo, preview Fluence and OffRouter models, and review Antseed funding options on Base."
+          ],
+          "fixes": [
+            "Keep your draft and typing focus when you dock a chat.",
+            "Read the full source, time and amount at larger text sizes. Scroll to the final request or saved forecast.",
+            "Keep cloud routing off when you change providers while it is off."
+          ]
+        },
+        {
           "id": "desktop-0-12-0-beta-1",
           "date": "2026-12-23",
           "version": "Mac 0.12.0-beta.1 (2581)",
