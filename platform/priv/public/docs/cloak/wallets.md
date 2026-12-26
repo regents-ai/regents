@@ -1,6 +1,18 @@
 > **Cloak 0.11.x guide** · [Mac {{cloak_docs_release}}](/docs/cloak#mac-beta)
 
-**Mac beta.** When a supported wallet offers encrypted backup, save the file and keep its password separately. Restore only the accounts you need. Check the address and network before sending funds. Importing chats does not import wallets.
+## Mac beta
+
+Open **Cloud → Wallets**. Existing connections keep their addresses until you change them. Select an app and confirm the account it should use. Sharing a public address can link activity across apps. Changing connections leaves your funds and any on-chain permissions in place.
+
+### Back up each wallet
+
+- **Shared Ethereum accounts** · Keep one encrypted `.cloakseed` per seed. Update the backup when you add addresses. After restoring, check the addresses and reconnect each app.
+- **Existing provider keys** · Keep the original `.cloakvault` for keys included in that export.
+- **Tacit** · Save a separate `.cloakstar` for your Starfish wallet. See [Tacit recovery](/docs/cloak/private/aztec-tacit).
+
+Store passwords separately from backup files. Importing chats does not restore a wallet. Review [wallet recovery options](https://github.com/regents-ai/cloak/blob/0.12.0-beta.4-2670/docs/shared-wallet.md) before changing devices.
+
+## On 0.11.x
 
 Cloak stores wallet keys on your device. Regents cannot restore them for you. Before you move computers or clear app data, check every wallet you use.
 

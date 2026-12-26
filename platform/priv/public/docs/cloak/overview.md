@@ -6,12 +6,15 @@ Cloak is a free, open-source desktop app for working with AI. Start with a file 
 
 ## Mac beta
 
-**{{cloak_docs_release}}** opens [Quill](/docs/cloak/chat) in Chat. On Apple silicon, [update your Mac](/docs/cloak/install#mac-beta) or [download the beta](https://github.com/regents-ai/cloak/releases/tag/0.12.0-beta.3-2643).
+**{{cloak_docs_release}}** opens [Quill](/docs/cloak/chat) in Chat. Look for the pixel feather in the sidebar. On an Apple silicon Mac, [update Cloak](/docs/cloak/install#mac-beta) or [download the beta](https://github.com/regents-ai/cloak/releases/tag/0.12.0-beta.4-2670).
 
 1. Choose an installed model in **Local**. Drop a scanned receipt into **Chat**, check the text and ask for the total.
 2. For a practice run, open **Predict** in a saved chat. Choose your sources, then **Try sample markets**. You can use Chat and Agents without enabling forecasts.
 3. In **Apps**, connect one [coding agent](/docs/cloak/apps). Review its permissions, model and spending limit.
 4. In **Quill → Agents**, check who started a task and which model it uses. Open **Agent controls** to pause or stop it. Review proposed edits in the original chat.
+5. In **Cloud → Wallets**, check which address each app uses and [back up your wallets](/docs/cloak/wallets). You can keep separate addresses or share one.
+
+Replay the short guides to folder search, recipes and training from the relevant page. If you prefer still illustrations, turn on **Reduce Motion**.
 
 [See what changed](/changelog/cloak). An integration can appear in the gallery before its helper, account or device is ready. Check the setup screen for availability. The rest of this guide describes 0.11.x.
 
