@@ -17,9 +17,9 @@
       "stableUpdateFeed": "https://github.com/regents-ai/cloak/releases/latest/download/appcast.xml"
     },
     "macosBeta": {
-      "version": "0.12.0-beta.2",
+      "version": "0.12.0-beta.3",
       "channel": "beta",
-      "tag": "0.12.0-beta.2-2623"
+      "tag": "0.12.0-beta.3-2643"
     },
     "windows": {
       "version": "0.11.5",
@@ -581,11 +581,11 @@
           "core/crates/cloak-door/src/server.rs",
           "windows/src/views/ChatView.tsx"
         ],
-        "liveFilesSha256": "sha256:76cd56c9d167752a61c3b0a1026257b7277405337f3cd9973d8deb42eb836d3a",
+        "liveFilesSha256": "sha256:8384590e7667bdb4c09ef865649a8c64798c6f21cbd1c89d3adbf3070bda5026",
         "platforms": {
           "rust_core": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:76cd56c9d167752a61c3b0a1026257b7277405337f3cd9973d8deb42eb836d3a",
+            "expectedFilesSha256": "sha256:8384590e7667bdb4c09ef865649a8c64798c6f21cbd1c89d3adbf3070bda5026",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -593,7 +593,7 @@
           },
           "macos": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:76cd56c9d167752a61c3b0a1026257b7277405337f3cd9973d8deb42eb836d3a",
+            "expectedFilesSha256": "sha256:8384590e7667bdb4c09ef865649a8c64798c6f21cbd1c89d3adbf3070bda5026",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -601,7 +601,7 @@
           },
           "windows": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:76cd56c9d167752a61c3b0a1026257b7277405337f3cd9973d8deb42eb836d3a",
+            "expectedFilesSha256": "sha256:8384590e7667bdb4c09ef865649a8c64798c6f21cbd1c89d3adbf3070bda5026",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -609,7 +609,7 @@
           },
           "linux": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:76cd56c9d167752a61c3b0a1026257b7277405337f3cd9973d8deb42eb836d3a",
+            "expectedFilesSha256": "sha256:8384590e7667bdb4c09ef865649a8c64798c6f21cbd1c89d3adbf3070bda5026",
             "command": null,
             "suite": null,
             "configuration": null,
