@@ -60,6 +60,33 @@ defmodule Regents.Techtree.Projects.Package do
   def max_intake_bytes, do: @max_intake_bytes
 
   @doc """
+  Extracts regular file entries from a gzipped tar archive into a
+  `%{relative_path => binary()}` map using the bounded single-pass reader
+  (enforcing compressed size, unpacked size, entry count, and path safety).
+  """
+  @spec extract_files(binary(), keyword()) ::
+          {:ok, %{String.t() => binary()}} | {:error, String.t()}
+  def extract_files(bytes, opts \\ [])
+
+  def extract_files(bytes, _opts) when not is_binary(bytes),
+    do: {:error, "The package must be binary."}
+
+  def extract_files(bytes, opts) do
+    max_bytes = Keyword.get(opts, :max_bytes, @max_bytes)
+    max_unpacked = Keyword.get(opts, :max_unpacked, @max_unpacked)
+    mode = Keyword.get(opts, :mode, :extract)
+
+    if byte_size(bytes) > max_bytes do
+      {:error, "The archive exceeds its compressed size limit."}
+    else
+      with {:ok, tar} <- gunzip(bytes, max_unpacked),
+           {:ok, %{files: files}} <- walk_tar(tar, mode) do
+        {:ok, files}
+      end
+    end
+  end
+
+  @doc """
   Reads and strictly verifies a delivered `uplift-package/1` or `uplift-package/2`
   tarball.
 

@@ -65,28 +65,38 @@ defmodule RegentsWeb.Autolaunch.TokenDisplay do
     """
   end
 
-  @number "(?<![\\w.])\\d(?:[\\d,]|\\.(?=\\d))*(?!\\w)"
+  @mark_split ~r/((?<![\w.])\d(?:[\d,]|\.(?=\d))*(?!\w)|\b[\p{L}\p{N}_]+\b)/u
+  @mark_number ~r/\A\d(?:[\d,]|\.(?=\d))*\z/u
   defp marks(text, tickers) do
-    pattern = Regex.compile!("(#{@number})(?: (#{names(tickers)}))?|(#{names(tickers)})", "u")
+    ticker_set =
+      tickers
+      |> Enum.reject(&(&1 in [nil, ""]))
+      |> MapSet.new()
 
-    pattern
+    @mark_split
     |> Regex.split(text, include_captures: true, trim: true)
-    |> Enum.map(fn piece ->
-      case Regex.run(pattern, piece) do
-        [^piece, value] -> {value, nil}
-        [^piece, value, ticker] -> {value, ticker}
-        [^piece, "", "", ticker] -> {nil, ticker}
-        _text -> piece
-      end
-    end)
+    |> Enum.map(&classify_mark(&1, ticker_set))
+    |> coalesce_marks()
   end
 
-  defp names(tickers) do
-    case Enum.reject(tickers, &(&1 in [nil, ""])) do
-      [] -> "(?!)"
-      named -> "\\b(?:#{Enum.map_join(named, "|", &Regex.escape/1)})\\b"
+  defp classify_mark(piece, ticker_set) do
+    cond do
+      Regex.match?(@mark_number, piece) -> {piece, nil}
+      MapSet.member?(ticker_set, piece) -> {nil, piece}
+      true -> piece
     end
   end
+
+  defp coalesce_marks([{value, nil}, " ", {nil, ticker} | rest]) do
+    [{value, ticker} | coalesce_marks(rest)]
+  end
+
+  defp coalesce_marks([left, right | rest]) when is_binary(left) and is_binary(right) do
+    coalesce_marks([left <> right | rest])
+  end
+
+  defp coalesce_marks([head | rest]), do: [head | coalesce_marks(rest)]
+  defp coalesce_marks([]), do: []
 
   defp mark(%{part: {nil, _ticker}} = assigns) do
     ~H"""

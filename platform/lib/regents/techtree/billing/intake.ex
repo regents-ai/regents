@@ -609,9 +609,12 @@ defmodule Regents.Techtree.Billing.Intake do
   end
 
   defp process_autofa_archive_secrets(gz_bytes, sha, size, true) do
-    case :erl_tar.extract({:binary, gz_bytes}, [:compressed, :memory]) do
-      {:ok, entries} ->
-        rebuild_redacted_autofa_archive(entries, gz_bytes, sha, size)
+    case Package.extract_files(gz_bytes,
+           max_bytes: Package.max_intake_bytes(),
+           max_unpacked: 26_214_400
+         ) do
+      {:ok, files} ->
+        rebuild_redacted_autofa_archive(Map.to_list(files), gz_bytes, sha, size)
 
       {:error, _reason} ->
         {:error, :invalid_trace_autofa_archive, "Material archive is not a valid .tar.gz file.",
@@ -960,9 +963,12 @@ defmodule Regents.Techtree.Billing.Intake do
   end
 
   defp scan_archive_for_secrets(gz_bytes) do
-    case :erl_tar.extract({:binary, gz_bytes}, [:compressed, :memory]) do
-      {:ok, entries} ->
-        Enum.reduce_while(entries, :ok, &scan_tar_entry/2)
+    case Package.extract_files(gz_bytes,
+           max_bytes: Package.max_intake_bytes(),
+           max_unpacked: 26_214_400
+         ) do
+      {:ok, files} ->
+        Enum.reduce_while(files, :ok, &scan_tar_entry/2)
 
       {:error, _reason} ->
         {:error, :invalid_agent_bench_archive, "Material archive is not a valid .tar.gz file.",

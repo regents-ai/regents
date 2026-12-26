@@ -197,9 +197,8 @@ defmodule Regents.Techtree.Factory.Order.DeliverPackage do
   defp maybe_ingest_trace_autofa(changeset, _order, _bytes), do: changeset
 
   defp safe_ingest_trace_autofa(order, bytes) do
-    case :erl_tar.extract({:binary, bytes}, [:compressed, :memory]) do
-      {:ok, entries} ->
-        files = Map.new(entries, fn {path, content} -> {to_string(path), content} end)
+    case Package.extract_files(bytes) do
+      {:ok, files} ->
         _ = Regents.Techtree.Diagnostics.Ingest.ingest_from_package(order, files)
         :ok
 

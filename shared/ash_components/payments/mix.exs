@@ -29,7 +29,7 @@ defmodule RegentPayments.MixProject do
        ref: "cc886ab3efc8b05d51b7b1f57e609341fb6a0873",
        override: true},
       {:simple_sat, "~> 0.1"},
-      {:x402, "0.9.0"},
+      {:x402, "0.9.6"},
       {:ethers, "1.0.2"},
       {:ex_secp256k1, "~> 0.8.0"},
       {:ex_keccak, "~> 0.7.8"},

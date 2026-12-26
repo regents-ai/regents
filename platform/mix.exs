@@ -6,9 +6,9 @@ defmodule Regents.MixProject do
   # pinned to one published commit. To move a pin, change its ref and run
   # `mix deps.update <name>`.
   @elixir_utils "https://github.com/regents-ai/elixir-utils.git"
-  @elixir_utils_ref "a5afa2b96ac2535c6414cc37081f69264b3c9956"
+  @elixir_utils_ref "d06bbc9f12919126386667dd74f3af7b63795e0d"
   @design_system "https://github.com/regents-ai/design-system.git"
-  @design_system_ref "9e50f9a51ed54f5402a1b3767dffb780bc160464"
+  @design_system_ref "e5f2bb483a47e39d269bdbdeab9302162468005f"
 
   def project do
     [
@@ -44,10 +44,10 @@ defmodule Regents.MixProject do
   defp deps do
     [
       {:castore, "~> 1.0"},
-      {:phoenix, "~> 1.8.9"},
-      {:phoenix_live_reload, "~> 1.2", only: :dev},
-      {:phoenix_live_view, "~> 1.2.6", override: true},
-      {:ash, "~> 3.37"},
+      {:phoenix, "~> 1.8.19"},
+      {:phoenix_live_reload, "~> 1.7", only: :dev},
+      {:phoenix_live_view, "~> 1.2.18", override: true},
+      {:ash, "~> 3.42"},
       # ash_postgres at its v2.16.0 tag, which carries #910: upserts use the repo's
       # prefix, which picks each site's schema on the shared database.
       {:ash_postgres,
@@ -55,13 +55,14 @@ defmodule Regents.MixProject do
        ref: "e36aa20a9f000f3f3bd89b0816fa9460156cb13c",
        override: true},
       {:oban, "~> 2.24"},
-      {:nebulex, "~> 3.0"},
-      {:nebulex_local, "~> 3.0"},
+      {:nebulex, "~> 3.1"},
+      {:nebulex_local, "~> 3.1"},
       {:ash_oban, "~> 0.10.3"},
-      {:ash_phoenix, "~> 2.3.26"},
-      {:igniter, "== 0.8.5", only: :dev, runtime: false},
+      {:ash_phoenix, "~> 2.3.27"},
+      {:igniter, "== 0.9.0", only: :dev, runtime: false},
       {:usage_rules, "~> 1.3", only: :dev, runtime: false},
-      {:mdex, "== 0.15.0"},
+      {:mdex, "== 0.16.0"},
+      {:mdex_native, "== 0.5.0"},
       {:floki, "== 0.38.5"},
       {:ens_elixir, path: "../shared/ens"},
       # idna 8 fixes EEF-CVE-2026-117678. Older dependencies still request idna 7.
@@ -90,12 +91,12 @@ defmodule Regents.MixProject do
       {:regent_mcp_agents, git: @elixir_utils, ref: @elixir_utils_ref, sparse: "mcp_agents"},
       {:regent_mcp_events, git: @elixir_utils, ref: @elixir_utils_ref, sparse: "mcp_events"},
       {:ash_ai, "~> 1.5"},
-      {:assent, "== 0.3.2"},
+      {:assent, "== 0.4.0"},
       {:ex_secp256k1, "~> 0.8.0"},
       {:tz, "~> 0.28"},
       {:cachex, "~> 4.1"},
-      {:jsv, "~> 0.27"},
-      {:x402, "0.9.0"},
+      {:jsv, "~> 0.29"},
+      {:x402, "0.9.6"},
       {:ethers, "1.0.2"},
       {:regent_format, path: "../shared/format", override: true},
       # regent_payments names the same regent_chain pin.
@@ -118,7 +119,7 @@ defmodule Regents.MixProject do
       # Ethereum Keccak-256 for EIP-55, which OTP's NIST `:sha3_256` is not.
       {:jose, "~> 1.11.13"},
       {:ex_keccak, "~> 0.7.8"},
-      {:yaml_elixir, "== 2.13.0"},
+      {:yaml_elixir, "== 2.13.1"},
       # Keyfleet's, ahead of its port: nothing in the site uses them yet.
       {:ash_state_machine, "~> 0.3.1"},
       {:mint, "~> 1.12"},
@@ -134,15 +135,15 @@ defmodule Regents.MixProject do
       # EEF-CVE-2026-137152 in Decimal.parse/1.
       {:decimal, "== 3.2.1"},
       {:req, "== 0.7.5"},
-      {:vix, "~> 0.42.0"},
-      {:bandit, "~> 1.14"},
+      {:vix, "~> 0.46.0"},
+      {:bandit, "~> 1.16"},
       {:credo, "~> 1.7", only: :dev, runtime: false},
       {:ex_slop, "~> 0.4", only: :dev, runtime: false},
       {:credo_ash, path: "../shared/credo_ash", only: :dev, runtime: false},
-      {:sobelow, "~> 0.16", only: :dev, runtime: false},
+      {:sobelow, "~> 0.20", only: :dev, runtime: false},
       # Each product's code may use the site, the shared chain plumbing and Account's
       # exports, never another product (`use Boundary` in each product's root module).
-      {:boundary, "~> 0.12.0", runtime: false}
+      {:boundary, "~> 0.12.1", runtime: false}
     ]
   end
 

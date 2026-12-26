@@ -13,18 +13,23 @@ defmodule Regents.Techtree.SkillsAudit do
   @valid_tiers ~w(all frontier mid_level small_model)
   @valid_verdicts ~w(all adopt_skill_patch keep_current_skill graduate_to_environment_check inconclusive)
 
+  @skills_sh_audit_path Application.app_dir(:regents, "priv/techtree/skills_sh_audit.v1.json")
+  @regents_dogfood_audit_path Application.app_dir(
+                                :regents,
+                                "priv/techtree/regents_dogfood_audit.v1.json"
+                              )
+  @external_resource @skills_sh_audit_path
+  @external_resource @regents_dogfood_audit_path
+  @skills_sh_audit_json File.read!(@skills_sh_audit_path)
+  @regents_dogfood_audit_json File.read!(@regents_dogfood_audit_path)
+
   @doc "Returns the raw committed skills.sh audit JSON bytes."
   @spec json!() :: binary()
-  def json!,
-    do: :regents |> Application.app_dir("priv/techtree/skills_sh_audit.v1.json") |> File.read!()
+  def json!, do: @skills_sh_audit_json
 
   @doc "Returns the raw committed Regents Dogfood audit JSON bytes."
   @spec dogfood_json!() :: binary()
-  def dogfood_json!,
-    do:
-      :regents
-      |> Application.app_dir("priv/techtree/regents_dogfood_audit.v1.json")
-      |> File.read!()
+  def dogfood_json!, do: @regents_dogfood_audit_json
 
   @doc "Returns the decoded skills.sh audit snapshot map."
   @spec snapshot() :: map()

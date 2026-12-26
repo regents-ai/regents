@@ -788,12 +788,15 @@ defmodule RegentsWeb.PaperProDailyLive do
     """
   end
 
+  @highlight_word_split ~r/([\p{L}\p{N}]+)/u
+
   defp highlighted_parts(text, nil), do: [{text, false}]
 
-  defp highlighted_parts(text, pattern) do
-    pattern
-    |> Regex.split(String.normalize(text, :nfc), include_captures: true)
-    |> Enum.with_index(fn part, index -> {part, rem(index, 2) == 1} end)
+  defp highlighted_parts(text, words) when is_list(words) do
+    @highlight_word_split
+    |> Regex.split(String.normalize(text, :nfc), include_captures: true, trim: true)
+    |> Enum.flat_map(&highlight_token(&1, words))
+    |> coalesce_highlight_parts()
   end
 
   defp highlight_pattern(nil), do: nil
@@ -802,14 +805,47 @@ defmodule RegentsWeb.PaperProDailyLive do
     words =
       Regex.scan(~r/[\p{L}\p{N}]+/u, String.normalize(query, :nfc))
       |> List.flatten()
+      |> Enum.map(&String.downcase/1)
       |> Enum.uniq()
       |> Enum.sort_by(&String.length/1, :desc)
+      |> Enum.take(32)
 
-    case words do
-      [] -> nil
-      _ -> Regex.compile!("(" <> Enum.map_join(words, "|", &Regex.escape/1) <> ")", "iu")
+    if words == [], do: nil, else: words
+  end
+
+  defp highlight_token(token, words) do
+    down = String.downcase(token)
+
+    if Enum.any?(words, &String.contains?(down, &1)) do
+      token |> String.graphemes() |> split_graphemes_by_words(words, [])
+    else
+      [{token, false}]
     end
   end
+
+  defp split_graphemes_by_words([], _words, acc), do: Enum.reverse(acc)
+
+  defp split_graphemes_by_words(graphemes, words, acc) do
+    down_rest = graphemes |> Enum.join() |> String.downcase()
+
+    case Enum.find(words, &String.starts_with?(down_rest, &1)) do
+      nil ->
+        [head | tail] = graphemes
+        split_graphemes_by_words(tail, words, [{head, false} | acc])
+
+      matched ->
+        len = String.length(matched)
+        {taken, tail} = Enum.split(graphemes, len)
+        split_graphemes_by_words(tail, words, [{Enum.join(taken), true} | acc])
+    end
+  end
+
+  defp coalesce_highlight_parts([{a, flag}, {b, flag} | rest]) do
+    coalesce_highlight_parts([{a <> b, flag} | rest])
+  end
+
+  defp coalesce_highlight_parts([head | rest]), do: [head | coalesce_highlight_parts(rest)]
+  defp coalesce_highlight_parts([]), do: []
 
   defp connections(_links, _nodes, nil), do: []
 

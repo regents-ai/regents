@@ -5,8 +5,8 @@
 // with a safe built-in route table so public read tools never drift or vanish
 // offline. Signed tools delegate exclusively to `window.regentsSign` via
 // `signedTools`, so keys, receipts, and signatures never enter the page.
-import tradeManifest from "../../priv/autolaunch/trade_tools.json" with {type: "json"}
-import coreManifest from "../../priv/tool_manifest.json" with {type: "json"}
+import rawTradeManifest from "../../priv/autolaunch/trade_tools.json" with {type: "json"}
+import rawCoreManifest from "../../priv/tool_manifest.json" with {type: "json"}
 import {
   Refused,
   signedTools,
@@ -119,13 +119,32 @@ const UNTRUSTED_READ_ANNOTATIONS: Annotations = {
   consequentialHint: false,
 }
 
-const CORE_TOOL_NAMES = new Set<string>(
-  (coreManifest.tools as Array<{name: string}>).map(entry => entry.name),
-)
+type TradeManifestTool = {
+  name: string
+  title: string
+  description: string
+  authentication?: string
+  http?: {method?: string; path: string}
+  input_schema: {
+    properties: Schema["properties"]
+    required: string[]
+  }
+}
 
-const PUBLIC_CORE_TOOL_COUNT = (
-  coreManifest.tools as Array<{authentication?: string; requires?: string}>
-).filter(entry => entry.authentication === "public" && (!entry.requires || entry.requires === "none")).length
+type CoreManifest = {
+  audience: string
+  proof_headers: readonly string[]
+  tools: Array<{name: string; authentication?: string; requires?: string}>
+}
+
+const coreManifest = rawCoreManifest as CoreManifest
+const tradeManifest = rawTradeManifest as {tools: TradeManifestTool[]}
+
+const CORE_TOOL_NAMES = new Set<string>(coreManifest.tools.map(entry => entry.name))
+
+const PUBLIC_CORE_TOOL_COUNT = coreManifest.tools.filter(
+  entry => entry.authentication === "public" && (!entry.requires || entry.requires === "none"),
+).length
 
 function hasHostSigner(): boolean {
   return typeof (globalThis as {regentsSign?: unknown}).regentsSign === "function"
