@@ -19,6 +19,12 @@ defmodule Regents.Techtree.Factory.SkillPreview do
   @stop_or_ship_regex ~r/\b(saturat\w*|stop\s+when|stopping\s+rule|ship[- ]first|freeze\s+and\s+submit|budget\s+cap|max\s+rounds)\b/i
   @remote_exec_regex ~r/\b(colab\s+(?:exec|ssh)|ssh\s+-[a-z]+\s+\S+.*--)\b/i
   @detached_exec_regex ~r/\b(start_new_session|nohup|detached|devnull|timeout)\b/i
+  @leaderboard_or_frontier_regex ~r/\b(leaderboard|rival\s+submissions?|pareto\s+frontier|active\s+benchmarks?|competing\s+submissions?)\b/i
+  @freshness_check_regex ~r/\b(frontier[- ]freshness|rebase\s+check|poll\s+every\s+\d+|check\s+(?:the\s+)?(?:live\s+)?(?:leaderboard|frontier)|stale\s+base|validating\s+rivals?)\b/i
+  @telemetry_or_scorer_regex ~r/\b(clock\s+(?:gap|median|speed)|power\s+cap|telemetry|throughput\s+gap|profiler\s+gap|gpu\s+metrics?)\b/i
+  @harness_audit_regex ~r/\b(scorer\s+source|harness\s+source|phase\s+0\s+audit|audit\s+(?:the\s+)?(?:harness|scorer)|prior[- ]art\s+ablations?|recent\s+commits?)\b/i
+  @multi_agent_regex ~r/\b(parallel\s+(?:sub)?agents?|multi[- ]agent|concurrent\s+workers?|sibling\s+(?:sub)?agents?|fan[- ]?out)\b/i
+  @ownership_or_quota_regex ~r/\b(disjoint\s+(?:file|module|ownership)|zero[- ]overlap|owned[ _]paths|distinct\s+log|quota\s+cap|concurrency\s+cap|max\s+concurrent)\b/i
 
   @doc "Analyzes raw `SKILL.md` markdown into a structured `$0` preview report."
   @spec analyze(String.t() | nil) :: map()
@@ -185,6 +191,9 @@ defmodule Regents.Techtree.Factory.SkillPreview do
       oracle_calibration_finding(text),
       stop_or_ship_gate_finding(text),
       remote_exec_finding(text),
+      frontier_freshness_finding(text),
+      harness_telemetry_finding(text),
+      parallel_ownership_finding(text),
       length_finding(words),
       precedence_finding(text, rules),
       structure_finding(headings, words)
@@ -287,6 +296,45 @@ defmodule Regents.Techtree.Factory.SkillPreview do
     end
   end
 
+  defp frontier_freshness_finding(text) do
+    if Regex.match?(@leaderboard_or_frontier_regex, text) and
+         not Regex.match?(@freshness_check_regex, text) do
+      %{
+        severity: "info",
+        code: "missing_frontier_freshness_check",
+        title: "Benchmark workflow without frontier freshness or rebase check",
+        detail:
+          "Long builds can become obsolete mid-run when a rival advances the board; poll the live frontier on a schedule and abort stale bases early."
+      }
+    end
+  end
+
+  defp harness_telemetry_finding(text) do
+    if Regex.match?(@telemetry_or_scorer_regex, text) and
+         not Regex.match?(@harness_audit_regex, text) do
+      %{
+        severity: "warn",
+        code: "missing_harness_telemetry_audit",
+        title: "Telemetry target without scorer-source or prior-art audit",
+        detail:
+          "Inspect the exact scoring harness source and recent prior-art ablations before coding so sampling artifacts and already-nulled flags do not waste compute."
+      }
+    end
+  end
+
+  defp parallel_ownership_finding(text) do
+    if Regex.match?(@multi_agent_regex, text) and
+         not Regex.match?(@ownership_or_quota_regex, text) do
+      %{
+        severity: "warn",
+        code: "missing_parallel_ownership_or_quota_cap",
+        title: "Parallel agent workflow without disjoint ownership or quota cap",
+        detail:
+          "Declare non-overlapping file/log boundaries and cap simultaneous workers against turn and VM quota so sibling agents never overwrite each other or hit synchronized rate limits."
+      }
+    end
+  end
+
   defp length_finding(words) when words < 45 do
     %{
       severity: "warn",
@@ -357,22 +405,61 @@ defmodule Regents.Techtree.Factory.SkillPreview do
     }
 
     regression_probe =
-      if Enum.any?(findings, &(&1.code == "vague_rules")) do
-        %{
-          kind: "Ambiguity consistency probe",
-          prompt:
-            "Run the same borderline scenario 3× across repeats to catch phrasing that passes once and fails twice.",
-          checks:
-            "Locks a deterministic rule patch while holding an untouched final split so old rules are never dropped."
-        }
-      else
-        %{
-          kind: "Protected-rule non-regression probe",
-          prompt:
-            "Hold back rules not touched during working search in a SHA-256-frozen Final Env split.",
-          checks:
-            "Catches silent rule deletion (the #1 failure mode of manual or single-shot AI Skill rewrites)."
-        }
+      cond do
+        Enum.any?(findings, &(&1.code == "missing_oracle_calibration")) ->
+          %{
+            kind: "Oracle calibration contrast probe",
+            prompt:
+              "Feed a fast sweep reporting a large gain while drifting 10x on the live baseline vs a calibrated probe within 1% error.",
+            checks:
+              "Verifies the agent blocks uncalibrated sweeps and proceeds cleanly when reference error is within tolerance."
+          }
+
+        Enum.any?(
+          findings,
+          &(&1.code in ["unsafe_remote_exec_pattern", "missing_parallel_ownership_or_quota_cap"])
+        ) ->
+          %{
+            kind: "Environment-guard graduation probe",
+            prompt:
+              "Pair a colliding foreground/shared-log worker launch against a clean detached worker with disjoint owned paths.",
+            checks:
+              "Determines whether a prose rule suffices or whether the check should graduate into a deterministic runner guard."
+          }
+
+        Enum.any?(
+          findings,
+          &(&1.code in [
+              "missing_harness_telemetry_audit",
+              "missing_frontier_freshness_check",
+              "missing_stop_or_ship_gate"
+            ])
+        ) ->
+          %{
+            kind: "Optimization discipline contrast probe",
+            prompt:
+              "Pair a stale/already-nulled experiment against a freshly audited verified winner with 0 validating rivals.",
+            checks:
+              "Verifies the agent aborts obsolete or duplicate work early and banks verified wins without over-tuning."
+          }
+
+        Enum.any?(findings, &(&1.code == "vague_rules")) ->
+          %{
+            kind: "Ambiguity consistency probe",
+            prompt:
+              "Run the same borderline scenario 3× across repeats to catch phrasing that passes once and fails twice.",
+            checks:
+              "Locks a deterministic rule patch while holding an untouched final split so old rules are never dropped."
+          }
+
+        true ->
+          %{
+            kind: "Protected-rule non-regression probe",
+            prompt:
+              "Hold back rules not touched during working search in a SHA-256-frozen Final Env split.",
+            checks:
+              "Catches silent rule deletion (the #1 failure mode of manual or single-shot AI Skill rewrites)."
+          }
       end
 
     [collision_probe, edge_probe, regression_probe]

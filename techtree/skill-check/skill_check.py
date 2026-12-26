@@ -519,6 +519,60 @@ def skill_notes(text: str | None) -> list[str]:
             f"SKILL.md is {words} words; moving deterministic command or schema checks "
             "into code guards keeps prompt instructions sharp."
         )
+    if re.search(
+        r"\b(surrogate|proxy\s+metric|parameter\s+sweep|hyperparameter\s+sweep|"
+        r"grid\s+search|diagnostic\s+probe)\b",
+        text,
+        re.IGNORECASE,
+    ) and not re.search(
+        r"\b(calibrat\w*|reference\s+baseline|promoted\s+reference|known[- ]good\s+baseline|"
+        r"oracle\s*=\s*1)\b",
+        text,
+        re.IGNORECASE,
+    ):
+        notes.append(
+            "SKILL.md mentions sweeps or proxy probes without a baseline calibration check; "
+            "verify reference agreement before trusting candidate rows."
+        )
+    if re.search(
+        r"\b(optimization\s+loop|search\s+loop|epistemic\s+search|pareto\s+frontier|"
+        r"iterative\s+refinement)\b",
+        text,
+        re.IGNORECASE,
+    ) and not re.search(
+        r"\b(saturat\w*|stop\s+when|stopping\s+rule|ship[- ]first|freeze\s+and\s+submit|"
+        r"budget\s+cap)\b",
+        text,
+        re.IGNORECASE,
+    ):
+        notes.append(
+            "SKILL.md describes an optimization loop without a stop or ship-first rule; "
+            "state when to bank verified wins instead of over-tuning."
+        )
+    if re.search(
+        r"\b(colab\s+(?:exec|ssh)|ssh\s+-[a-z]+\s+\S+.*--)\b", text, re.IGNORECASE
+    ) and not re.search(
+        r"\b(start_new_session|nohup|detached|devnull|timeout)\b", text, re.IGNORECASE
+    ):
+        notes.append(
+            "SKILL.md invokes remote compute commands without detached launch hygiene; "
+            "use start_new_session=True, explicit PATH, and isolated logs in a wrapper."
+        )
+    if re.search(
+        r"\b(parallel\s+(?:sub)?agents?|multi[- ]agent|concurrent\s+workers?|"
+        r"sibling\s+(?:sub)?agents?|fan[- ]?out)\b",
+        text,
+        re.IGNORECASE,
+    ) and not re.search(
+        r"\b(disjoint\s+(?:file|module|ownership)|zero[- ]overlap|owned[ _]paths|"
+        r"distinct\s+log|quota\s+cap|concurrency\s+cap)\b",
+        text,
+        re.IGNORECASE,
+    ):
+        notes.append(
+            "SKILL.md coordinates parallel agents without disjoint file/log ownership or "
+            "a concurrency cap; declare non-overlapping boundaries before fan-out."
+        )
     return notes
 
 

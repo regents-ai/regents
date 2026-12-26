@@ -194,6 +194,83 @@ defmodule Regents.Techtree.Factory.AdoptionGate do
 
   def verdict_meta(_), do: @verdicts["inconclusive"]
 
+  @doc """
+  Customer-safe catalog of deterministic code guards that graduate repetitive
+  operational rules out of `SKILL.md` prose into runner wrappers.
+  """
+  @spec environment_guard_catalog() :: [map()]
+  def environment_guard_catalog do
+    [
+      %{
+        guard_id: "poll_freshness_guard",
+        failure_mode: "stale_status_poll",
+        label: "Poll Freshness Guard",
+        summary: "Require a fresh worker status poll after launch before allowing restarts.",
+        snippet:
+          "if latest_poll_at < worker_launched_at and reported_active_workers == 0:\n    latest_poll_at, reported_active_workers = force_fresh_poll()",
+        verification_command: "sh rerun/check.sh --verify-guard poll_freshness_guard"
+      },
+      %{
+        guard_id: "intact_archive_recovery_guard",
+        failure_mode: "dropped_session_restart",
+        label: "Intact Archive Recovery Guard",
+        summary:
+          "Check disk for a valid SHA-256 archive or advancing checkpoints before rerunning from scratch.",
+        snippet:
+          "if archive.exists() and verify_tar_sha256(archive, expected_sha):\n    return recover_and_verify(archive)",
+        verification_command: "sh rerun/check.sh --verify-guard intact_archive_recovery_guard"
+      },
+      %{
+        guard_id: "oracle_calibration_guard",
+        failure_mode: "uncalibrated_diagnostic_oracle",
+        label: "Oracle Calibration Guard",
+        summary:
+          "Block candidate sweeps until the diagnostic probe reproduces the live baseline within tolerance.",
+        snippet:
+          "rel_err = abs(measured_ref - expected_ref) / max(abs(expected_ref), 1e-12)\nassert rel_err <= max_rel_err, f'Uncalibrated probe: {rel_err:.2%}'",
+        verification_command: "sh rerun/check.sh --verify-guard oracle_calibration_guard"
+      },
+      %{
+        guard_id: "detached_remote_runner_guard",
+        failure_mode: "foreground_remote_runner",
+        label: "Detached Remote Runner Guard",
+        summary:
+          "Launch long remote builds detached with start_new_session=True, explicit PATH, and PID-safe logs.",
+        snippet:
+          "proc = subprocess.Popen(['bash', script], env=env, stdin=subprocess.DEVNULL, stdout=logf, stderr=subprocess.STDOUT, start_new_session=True)",
+        verification_command: "sh rerun/check.sh --verify-guard detached_remote_runner_guard"
+      },
+      %{
+        guard_id: "frontier_freshness_guard",
+        failure_mode: "stale_frontier_build",
+        label: "Frontier Freshness Guard",
+        summary:
+          "Compare the working base against the live frontier and abort obsolete builds early.",
+        snippet:
+          "if live_frontier_score < working_base_score:\n    raise RuntimeError('Working base superseded; rebase before continuing')",
+        verification_command: "sh rerun/check.sh --verify-guard frontier_freshness_guard"
+      },
+      %{
+        guard_id: "zero_overlap_ownership_guard",
+        failure_mode: "overlapping_parallel_workers",
+        label: "Zero-Overlap Ownership Guard",
+        summary:
+          "Verify parallel workers declare disjoint owned paths and distinct log paths before launch.",
+        snippet:
+          "if any(a == b or a.startswith(b + '/') or b.startswith(a + '/') for a, b in pairs):\n    raise ValueError('Overlapping owned paths across parallel workers')",
+        verification_command: "sh rerun/check.sh --verify-guard zero_overlap_ownership_guard"
+      }
+    ]
+  end
+
+  @doc "Looks up a single graduated environment guard by `guard_id`."
+  @spec environment_guard(String.t() | nil) :: map() | nil
+  def environment_guard(guard_id) when is_binary(guard_id) do
+    Enum.find(environment_guard_catalog(), &(&1.guard_id == String.trim(guard_id)))
+  end
+
+  def environment_guard(_), do: nil
+
   @doc "Returns all Adoption Gate tiers (`standard` `$1`, `extended` `$3`, `deep` `$5`)."
   @spec gate_tiers() :: [map()]
   def gate_tiers do
