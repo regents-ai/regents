@@ -16,6 +16,7 @@ defmodule RegentsWeb.Techtree.AgentTools.Account do
   alias Regents.Techtree.{Factory, ModelClimb, Network, Projects}
   alias Regents.Techtree.Factory.Order
   alias Regents.Techtree.Network.{Document, Error, Ingest, Key}
+  alias Regents.Techtree.Projects.Package
 
   alias RegentsWeb.Techtree.{
     AccountOrdersController,
@@ -950,12 +951,10 @@ defmodule RegentsWeb.Techtree.AgentTools.Account do
   end
 
   defp inspect_package_archive(bytes) when is_binary(bytes) do
-    case :erl_tar.extract({:binary, bytes}, [:compressed, :memory]) do
-      {:ok, entries} ->
-        files =
-          Enum.map(entries, fn {name, bin} -> {List.to_string(name), IO.iodata_to_binary(bin)} end)
-
-        paths = Enum.map(files, &elem(&1, 0)) |> Enum.sort()
+    case Package.extract_files(bytes) do
+      {:ok, files_map} ->
+        files = Map.to_list(files_map)
+        paths = files_map |> Map.keys() |> Enum.sort()
         adoption_md = find_suffix_text(files, "ADOPTION.md")
         skill_patch = find_suffix_text(files, "SKILL.md.patch")
         text_files = extract_key_text_files(files)

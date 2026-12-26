@@ -3,10 +3,18 @@
 // the request each one makes. None of them opens a wallet. A signed tool takes only
 // its input; the agent's browser host signs the exact request (window.regentsSign),
 // so no key, signature or receipt passes through the page.
-import manifest from "../../priv/tool_manifest.json" with {type: "json"}
+import rawManifest from "../../priv/tool_manifest.json" with {type: "json"}
 import {Refused, signedTools, type SignedOperation} from "../vendor/regent_agent_access/signed_tools.ts"
 import {resolveModelContext} from "./hooks/webmcp_readiness.ts"
 import {report, visitId} from "./visit_log.ts"
+
+type ToolManifest = {
+  audience: string
+  proof_headers: readonly string[]
+  tools: Entry[]
+}
+
+const manifest = rawManifest as ToolManifest
 
 type Json = null | boolean | number | string | Json[] | {[key: string]: Json}
 type Input = Record<string, string>

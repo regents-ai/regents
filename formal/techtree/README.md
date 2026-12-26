@@ -2,7 +2,7 @@
 
 Machine-checked TLA+ specification and live Postgres trace conformance suite for
 `Regents.Techtree.Factory.Order`, `FactoryOrdersController` (`OrderBridge`), and
-`Regents.Techtree.Projects.Project`, verified with [Everystate](https://github.com/mattzcarey/everystate) (`everystate@0.4.4`, MIT, native Rust, zero JVM).
+`Regents.Techtree.Projects.Project`, verified with [Everystate](https://github.com/mattzcarey/everystate) (`everystate@0.4.14`, MIT, native Rust, zero JVM).
 
 ## What is checked
 

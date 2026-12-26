@@ -376,8 +376,7 @@ defmodule RegentsWeb.Techtree.OrderTrackLive do
          staged_archive: bytes
        })
        when is_binary(bytes) do
-    with {:ok, entries} <- :erl_tar.extract({:binary, bytes}, [:compressed, :memory]),
-         files = Map.new(entries, fn {path, content} -> {to_string(path), content} end),
+    with {:ok, files} <- Package.extract_files(bytes),
          %{} = summary <- decode_map(files["eval/autofa/summary.json"]) do
       routing = decode_map(files["eval/autofa/uplift_routing.json"])
       %{summary: summary, recommendations: recommendations(routing)}

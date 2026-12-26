@@ -8,7 +8,8 @@ defmodule RegentBlog.MixProject do
       elixir: "~> 1.20",
       description: "File-authored Markdown blog catalogs for Regent Phoenix products",
       deps: [
-        {:mdex, "== 0.15.0"},
+        {:mdex, "== 0.16.0"},
+        {:mdex_native, "== 0.5.0"},
         {:yaml_elixir, "~> 2.12"},
         {:floki, "~> 0.38"}
       ]

@@ -4,6 +4,6 @@
   "description": "Techtree Uplift Factory OrderLifecycle TLA+ models and live Postgres trace conformance checked with Everystate.",
   "license": "MIT",
   "devDependencies": {
-    "everystate": "0.4.4"
+    "everystate": "0.4.14"
   }
 }

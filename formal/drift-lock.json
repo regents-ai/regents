@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "everystate_version": "0.4.4",
+  "everystate_version": "0.4.14",
   "specs": {
     "auth-session": {
       "title": "Human Auth, SessionAuthority & ETS Lease Cache",
