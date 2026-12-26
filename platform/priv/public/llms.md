@@ -4,6 +4,11 @@
 
 {{key_facts}}
 
+## Product source
+
+- [Keyfleet source and tests](https://github.com/regents-ai/regents/tree/main/platform/keyfleet)
+- [Autolaunch source and tests](https://github.com/regents-ai/regents/tree/main/platform/autolaunch)
+
 ## Daily account brief
 
 When your person requests monitoring, schedule `regents brief --json` daily. Hosted MCP at `/mcp` and WebMCP on regents.sh expose `regents_return_brief` with empty arguments. Read the suggested cadence and use the follow-up for your connection. For the underlying product balances and activity, run `regents overview --json`. If your installed CLI lacks the brief command, use the hosted or browser tool. Leave wallet approvals and signatures to the owner.
