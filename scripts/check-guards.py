@@ -162,7 +162,7 @@ def check_sobelow_ratchet() -> list[str]:
 
 
 def check_ast_grep() -> list[str]:
-    sg = shutil.which("sg") or shutil.which("ast-grep")
+    sg = shutil.which("ast-grep") or shutil.which("sg")
     if not sg:
         return [
             "[ADR-0004] `sg` (ast-grep) binary not found in PATH\n"
