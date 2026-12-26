@@ -403,6 +403,45 @@ class TestSkillCheckBoolValidation(unittest.TestCase):
                 msg=f"expected path problem, got {report_bad.problems!r}",
             )
 
+    def test_operational_skill_notes_trigger_precisely_without_false_positives(
+        self,
+    ) -> None:
+        # Clean TDD example must NOT trigger any jargon, length, or F1-F6 ops notes.
+        tdd_report, _ = skill_check.check_skill(str(EXAMPLE_SKILL))
+        self.assertEqual(tdd_report.state, "ready")
+        self.assertEqual(len(tdd_report.notes), 1)
+        self.assertIn("opens with a name and a description", tdd_report.notes[0])
+
+        # Skill containing all gaps triggers each operational note cleanly.
+        noisy_skill = (
+            "---\nname: noisy-opt\ndescription: Run optimization sweeps.\n---\n"
+            "# Noisy Opt\n"
+            "Use fail-closed mode when running a parameter sweep inside an optimization loop.\n"
+            "Execute builds directly via `colab exec -s farm` across parallel subagents.\n"
+            + ("word " * 1850)
+        )
+        notes = skill_check.skill_notes(noisy_skill)
+        joined = "\n".join(notes)
+        self.assertIn("blocking-behavior jargon", joined)
+        self.assertIn("moving deterministic command or schema checks", joined)
+        self.assertIn("baseline calibration check", joined)
+        self.assertIn("stop or ship-first rule", joined)
+        self.assertIn("detached launch hygiene", joined)
+        self.assertIn("disjoint file/log ownership", joined)
+
+        # Skill that already includes the safeguards triggers none of those warnings.
+        guarded_skill = (
+            "---\nname: guarded-opt\ndescription: Calibrated optimization loop.\n---\n"
+            "# Guarded Opt\n"
+            "Verify reference baseline calibration before running any parameter sweep.\n"
+            "Follow the ship-first rule inside the optimization loop.\n"
+            "Launch `colab exec -s farm` detached with start_new_session=True.\n"
+            "Assign parallel subagents disjoint file ownership and a quota cap.\n"
+        )
+        guarded_notes = skill_check.skill_notes(guarded_skill)
+        self.assertEqual(len(guarded_notes), 1)
+        self.assertIn("opens with a name and a description", guarded_notes[0])
+
     def test_local_server_null_models_reports_running_zero(self) -> None:
         class _Resp(io.BytesIO):
             def __enter__(self) -> Self:

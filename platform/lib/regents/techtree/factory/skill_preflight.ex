@@ -25,25 +25,33 @@ defmodule Regents.Techtree.Factory.SkillPreflight do
     trace_count = field(opts, :trace_count)
     skill_tokens = estimate_tokens(field(opts, :skill_md)) || saved["skill_tokens_est"]
 
+    max_len_ok = max_length_ok(saved["max_length_ok"], skill_tokens)
+    model = model_summary(opts, progress, saved, setup)
+
+    verifier_checks = %{
+      oracle_ok: saved["oracle_ok"],
+      nop_ok: saved["nop_ok"],
+      leakage_ok: saved["leakage_ok"],
+      calibration_ok: saved["calibration_ok"],
+      harness_audit_ok: saved["harness_audit_ok"]
+    }
+
     %{
       repo_url: field(opts, :repo_url) || saved["repo_url"],
       trace_count: if(is_integer(trace_count), do: trace_count, else: 0),
       coupled_env_snapshots: ["env/initial", "env/final"],
       skill_tokens_est: skill_tokens,
       max_safe_skill_tokens: @max_safe_skill_tokens,
-      max_length_ok: max_length_ok(saved["max_length_ok"], skill_tokens),
+      max_length_ok: max_len_ok,
       skillevaluator_score:
         saved["skillevaluator_score"] ||
           get_in(progress, ["env_evolution", "skillevaluator_score_before"]),
-      verifier_checks: %{
-        oracle_ok: saved["oracle_ok"],
-        nop_ok: saved["nop_ok"],
-        leakage_ok: saved["leakage_ok"],
-        calibration_ok: saved["calibration_ok"]
-      }
+      verifier_checks: verifier_checks,
+      preflight_warnings:
+        build_preflight_warnings(verifier_checks, max_len_ok, model.model_parity)
     }
     |> Map.merge(case_summary(opts, progress, saved, setup))
-    |> Map.merge(model_summary(opts, progress, saved, setup))
+    |> Map.merge(model)
   end
 
   defp case_summary(opts, progress, saved, setup) do
@@ -326,4 +334,28 @@ defmodule Regents.Techtree.Factory.SkillPreflight do
     do: max(1, div(byte_size(text) + 3, 4))
 
   defp estimate_tokens(_), do: nil
+
+  defp build_preflight_warnings(verifier_checks, max_len_ok, model_parity) do
+    []
+    |> maybe_warn(
+      verifier_checks.calibration_ok == false,
+      "Reference oracle calibration failed; repair the diagnostic probe before running sweeps."
+    )
+    |> maybe_warn(
+      verifier_checks.harness_audit_ok == false,
+      "Scoring harness source or prior-art audit is incomplete; verify scorer behavior before coding."
+    )
+    |> maybe_warn(
+      max_len_ok == false,
+      "SKILL.md exceeds the #{@max_safe_skill_tokens}-token prompt budget; move deterministic checks into code guards."
+    )
+    |> maybe_warn(
+      model_parity == "mismatch",
+      "Active evaluation model differs from the requested target model; confirm exact model parity before trusting gains."
+    )
+    |> Enum.reverse()
+  end
+
+  defp maybe_warn(list, true, msg), do: [msg | list]
+  defp maybe_warn(list, false, _msg), do: list
 end
