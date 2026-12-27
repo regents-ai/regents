@@ -3331,6 +3331,23 @@
       "label": "Cloak",
       "releases": [
         {
+          "id": "desktop-0-12-0-beta-4-voice",
+          "date": "2026-12-26",
+          "version": "Mac 0.12.0-beta.4 (2682)",
+          "title": "Talk to a local model and follow the transcript",
+          "summary": "Build 2682 adds spoken conversations on macOS 26 or later. On beta 3 or beta 4 build 2670, choose Check for Updates, Download, then Install and Restart.",
+          "improvements": [
+            "Start a local model. In Local → Voice, click the microphone once. Follow the transcript, interrupt the reply or ask another question. Press Escape to stop.",
+            "The microphone stays on when you switch apps. Click the wave in the Mac menu bar to stop listening.",
+            "Hold Control+Shift+Space to dictate a draft. Review it before sending.",
+            "Voice Notes separates suggested tasks from the summary. Translate offline between English, French, German, Italian, Portuguese and Spanish."
+          ],
+          "fixes": [
+            "Search approved folders for Chinese and Japanese terms inside sentences. Cloak refreshes the index on first use.",
+            "Voice Notes waits for final corrections and keeps your transcript editable if recording stops early."
+          ]
+        },
+        {
           "id": "desktop-0-12-0-beta-4",
           "date": "2026-12-26",
           "version": "Mac 0.12.0-beta.4 (2670)",

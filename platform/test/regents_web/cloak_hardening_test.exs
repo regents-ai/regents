@@ -711,17 +711,17 @@ defmodule RegentsWeb.CloakHardeningTest do
 
       mac_beta = Cloak.mac_beta_release()
       assert mac_beta.version == "0.12.0-beta.4"
-      assert mac_beta.build == "2670"
+      assert mac_beta.build == "2682"
       assert mac_beta.channel == "Beta"
-      assert mac_beta.tag == "0.12.0-beta.4-2670"
+      assert mac_beta.tag == "0.12.0-beta.4-2682"
 
       assert mac_beta.dmg_sha256 ==
-               "13010491a3af2e58ba50d03f82c41cfe420a536bba266daf6a408d5a0614a52c"
+               "6b2c49adf8f3cc622d460a2ba09ac73634c6c9dd5c430864c54de4547290eeea"
 
       assert mac_beta.app_binary_sha256 ==
-               "f6ffc7fab52fd84119c22fd6cd3115412f8d7b889e0df5f3810105f5365e325e"
+               "3c63335a422dffa9bdfe032306276a1e23cea305ed31bf7f453bd75dead0a478"
 
-      assert mac_beta.cdhash == "6a710d929a292d47f58c6d1e5aa1c938ff4763f1"
+      assert mac_beta.cdhash == "7896664e846a41634fcf3eba0e608ad7880e5af4"
       assert mac_beta.delta_filename == nil
       assert mac_beta.dmg_size_label == "145 MB"
       assert mac_beta.delta_size_label == nil
