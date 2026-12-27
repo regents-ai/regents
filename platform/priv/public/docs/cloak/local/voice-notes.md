@@ -4,9 +4,9 @@
 
 ## Try local voice on Mac
 
-**Only a dot while speaking?** Build 2682 can detect sound without recognizing words. Click the square Stop button or press **Escape**. Type your question in **Quill → Chat**. You can try **Play example** without using the microphone.
+**Only a dot while speaking?** On some Macs the meter can move even when Cloak cannot recognize speech. Click the square Stop button or press **Escape**. Type your question in **Quill → Chat**. You can try **Play example** without using the microphone.
 
-Live conversation requires macOS 26 or later and [Mac beta 4 build 2682](/docs/cloak/install#mac-beta). Start a local model and choose a speech language installed on your Mac. Live replies use the Mac’s voice. The Supertonic download is optional.
+Live conversation requires macOS 26 or later and [Mac beta 4 build 2682 or later](/docs/cloak/install#mac-beta). Start a local model and choose a speech language installed on your Mac. Live replies use the Mac’s voice. The Supertonic download is optional.
 
 1. Open **Local → Voice**. Choose **Play example** to try a sample contract.
 2. Click the large microphone at the top and allow access if asked. Ask “How many days are in six weeks?” Pause for a reply.

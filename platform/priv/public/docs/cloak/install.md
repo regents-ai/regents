@@ -4,15 +4,15 @@ Regents Cloak ships native installers for **macOS** (Apple silicon), **Windows**
 
 ## Mac beta
 
-**{{cloak_docs_release}}** runs on Apple silicon with macOS 15 or later. Finish active tasks and back up your data first.
+**{{cloak_docs_release}}** runs on Apple silicon with macOS 15 or later. Finish active tasks and back up your data. [Back up each wallet](/docs/cloak/wallets) separately. A chat backup cannot restore wallet keys.
 
-**From beta 4 (2670) or beta 3 (2643)**
+**Known voice issue** · If live transcription shows only a dot, click the wave in the menu bar to stop listening. Then type in **Quill → Chat**. [Voice help](/docs/cloak/local/voice-notes)
 
-Check the build number in Updates. Build 2682 adds [local voice](/docs/cloak/local/voice-notes) on macOS 26 or later. Both beta 4 builds show the same version name. If only a dot appears while you speak, press **Escape** and type your question.
+**From beta 3 or 4**
 
 1. Choose **Cloak → Check for Updates**. Check that **Beta** is selected.
 2. Choose **Download**. Open **Checksum Verified** to compare the installer with GitHub.
-3. Choose **Install and Restart**. After Cloak reopens, look for **0.12.0-beta.4 (2682)** in Updates.
+3. Choose **Install and Restart**. After Cloak reopens, look for **0.12.0-beta.5 (2696)** in Updates.
 
 If verification fails, keep your current copy. Retry the download or use the manual steps below.
 
@@ -21,12 +21,12 @@ If verification fails, keep your current copy. Retry the download or use the man
 1. Open **Settings → Updates**. Choose **Beta** and click **Check Now**.
 2. Select **Download & Verify**. Wait for **Update verified**, then open the verified installer.
 3. Quit Cloak. Drag the new copy to **Applications**, choose **Replace**, then open Cloak from **Applications**.
-4. Check for **0.12.0-beta.4 (2682)** in Updates. Your existing beta profile stays in place.
+4. Check for **0.12.0-beta.5 (2696)** in Updates. Your existing beta profile stays in place.
 
-**Manual download** · [Get the Mac beta](https://github.com/regents-ai/cloak/releases/tag/0.12.0-beta.4-2682). To check a copy in Downloads, run this command in Terminal and compare all 64 characters with the matching filename in [SHA256SUMS.txt](https://github.com/regents-ai/cloak/releases/download/0.12.0-beta.4-2682/SHA256SUMS.txt).
+**Manual download** · [Get the Mac beta](https://github.com/regents-ai/cloak/releases/tag/0.12.0-beta.5-2696). To check a copy in Downloads, run this command in Terminal and compare all 64 characters with the matching filename in [SHA256SUMS.txt](https://github.com/regents-ai/cloak/releases/download/0.12.0-beta.5-2696/SHA256SUMS.txt).
 
 ```sh
-shasum -a 256 ~/Downloads/Regents-Cloak-0.12.0-beta.4-2682.dmg
+shasum -a 256 ~/Downloads/Regents-Cloak-0.12.0-beta.5-2696.dmg
 ```
 
 **From 0.11.x** · In **Settings → General → Update Channel**, choose **Beta**, then **Check for Updates**. The **Current Stable** line still shows the stable release.

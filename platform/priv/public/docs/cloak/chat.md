@@ -1,10 +1,12 @@
 > **Cloak 0.11.x guide** · [Mac {{cloak_docs_release}}](/docs/cloak#mac-beta)
 
-**Mac beta.** Select the pixel feather in the sidebar to open Quill. With the default dark theme, blue buttons have white labels. Open the model picker, search by name and choose **Compare** on two models. Remove one to try a different model. If saving fails, choose **Retry save** to keep the conversation without resending the question.
+**Mac beta.** Select the feather in the sidebar to open Quill. With the default dark theme, blue buttons have white labels. Open the model picker, search by name and choose **Compare** on two models. Remove one to try a different model. If saving fails, choose **Retry save** to keep the conversation without resending the question.
+
+In **Quill → Chat**, choose **… → Rename** beside a chat. Press Return to save or Esc to cancel. Your draft stays put. Choose **+ New** to start a chat outside the search results.
 
 ### Talk to Quill
 
-With [Mac beta 4 build 2682](/docs/cloak/install#mac-beta) on macOS 26 or later, start a local model. Open an empty **Quick Bar**, choose **Local** and click the microphone. Pause for a spoken reply. Ask a follow-up, interrupt the answer or press **Escape** to finish.
+With [Mac beta 4 build 2682 or later](/docs/cloak/install#mac-beta) on macOS 26 or later, start a local model. Open an empty **Quick Bar**, choose **Local** and click the microphone. Pause for a spoken reply. Ask a follow-up, interrupt the answer or press **Escape** to finish.
 
 The microphone stays on when you switch apps. If you see only a dot while speaking, [stop listening](/docs/cloak/local/voice-notes) and type your question.
 
@@ -18,7 +20,7 @@ Drop a receipt, PDF or document into Quill. Check the text Cloak read on your Ma
 2. Select **Try sample markets**. With Conviction on, send “I think Atlas 4 will be public by January 31, 2030.” When the model finishes, return to Predict and check the quote. All sample markets are fictional.
 3. Check the forecast before saving it. Open **Memory** to correct or forget a saved forecast. Forgetting it leaves the chat in place.
 
-**Paper sizing** never places an order. **Load Coinbase markets** requests a public event list using the Coinbase CLI. It sends no chat text. **Open Coinbase** uses the same Coinbase for Agents account as Money and Work. See the [Quill walkthrough](https://github.com/regents-ai/cloak/blob/0.12.0-beta.4-2682/docs/quill.md) for what stays saved after a restart.
+**Paper sizing** never places an order. **Load Coinbase markets** requests a public event list using the Coinbase CLI. It sends no chat text. **Open Coinbase** uses the same Coinbase for Agents account as Money and Work. See the [Quill walkthrough](https://github.com/regents-ai/cloak/blob/0.12.0-beta.5-2696/docs/quill.md) for what stays saved after a restart.
 
 ### Compare a forecast
 

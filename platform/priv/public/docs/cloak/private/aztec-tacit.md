@@ -9,7 +9,7 @@
 
 For **Tacit Pay**, check the address and ETH amount offline. If an agent sent a draft to your Inbox, compare the codes before continuing.
 
-**Keep exported proofs private.** Someone with a proof may be able to spend the notes. An export does not sign, broadcast or confirm a transfer. After cancelling or interrupting an export, check saved files and reserved notes before trying again. [Read the Starfish recovery guide](https://github.com/regents-ai/cloak/blob/0.12.0-beta.4-2682/docs/tacit.md).
+**Keep exported proofs private.** Someone with a proof may be able to spend the notes. An export does not sign, broadcast or confirm a transfer. After cancelling or interrupting an export, check saved files and reserved notes before trying again. [Read the Starfish recovery guide](https://github.com/regents-ai/cloak/blob/0.12.0-beta.5-2696/docs/tacit.md).
 
 ## Previews in 0.11.x
 
