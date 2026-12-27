@@ -72,7 +72,7 @@ defmodule Regents.Techtree.Watchdog.Route do
       authorize_if actor_attribute_equals(:__struct__, Regents.Account.Actors.System)
     end
 
-    policy action_type([:read, :update, :destroy]) do
+    policy [action_type([:read, :update, :destroy]), actor_present()] do
       authorize_if expr(human_account_id == ^actor(:human_account_id))
     end
 
