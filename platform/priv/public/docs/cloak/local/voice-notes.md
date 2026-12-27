@@ -10,8 +10,8 @@ Live conversation requires macOS 26 or later and [Mac beta 4 build 2682](/docs/c
 
 1. Open **Local → Voice**. Choose **Play example** to try a sample contract.
 2. Click the large microphone at the top and allow access if asked. Ask “How many days are in six weeks?” Pause for a reply.
-3. Ask “How many hours is that?” You can interrupt the reply. Switching apps keeps the microphone on.
-4. To finish, click the wave in the Mac menu bar. In Cloak, you can also click the crown, say “Stop listening” or press **Escape**.
+3. Ask “How many hours is that?” Say **“Stop”** to interrupt the reply. The microphone stays on, even when you switch apps.
+4. To end the call, say **“Stop listening”** or click the wave in the Mac menu bar. In Cloak, click the crown or press **Escape**.
 5. Choose **Show conversation** to read the full transcript.
 
 Check file counts against the source. With **Ask Each Time**, a local tool can stay off even if Quill gives a number.
