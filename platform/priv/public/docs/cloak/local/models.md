@@ -1,6 +1,8 @@
 > **Cloak 0.11.x guide** · [Mac {{cloak_docs_release}}](/docs/cloak#mac-beta)
 
-**Mac beta.** Open **Local → Engines** to see which runtimes your Mac supports, including TensorFold and mlx-serve. Use **Model Studio** to inspect a local GGUF file. In Chat, installed models appear first. You can switch models without unloading the previous one yourself. Switching to another model during a download keeps the first model’s saved progress visible.
+**Mac beta.** Check both figures before downloading. Disk space is where the model stays after you quit Cloak. Memory is what your Mac uses while the model runs. If memory is tight, choose a smaller model.
+
+Open **Local → Engines** to see which runtimes your Mac supports, including TensorFold and mlx-serve. Use **Model Studio** to inspect a local GGUF file. In Chat, installed models appear first. You can switch models without unloading the previous one yourself. Switching to another model during a download keeps the first model’s saved progress visible.
 
 **Before downloading**, check disk space and memory. For example, the Qwen4 35B BaseQuant V1 download takes about 26.5 GB of disk space. Cloak recommends at least 48 GB of memory to run it. If a download stops, check whether the disk is full, the folder needs permission or the server is busy.
 

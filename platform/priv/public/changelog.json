@@ -3331,6 +3331,24 @@
       "label": "Cloak",
       "releases": [
         {
+          "id": "desktop-0-12-0-beta-5",
+          "date": "2026-12-27",
+          "version": "Mac 0.12.0-beta.5 (2696)",
+          "title": "Keep your draft while you set up a model",
+          "summary": "Mac beta 5 fixes 82 issues across Chat, Apps, Cloud and the rest of Cloak. From beta 3 or 4, choose Check for Updates, Download, then Install and Restart.",
+          "improvements": [
+            "Search Settings or Quick Bar for models and pages. In Settings, move through results with the arrow keys.",
+            "Local shows how much disk space a model needs and how much memory it uses while running. Money puts Tacit setup first.",
+            "Independent Surplus API key requests can run at the same time. Wallet payments still run one at a time."
+          ],
+          "fixes": [
+            "Return from model setup to the same draft, search and comparison.",
+            "Rename a Quill chat without sending your draft, even during a reply. Open a search result without clearing the search.",
+            "Watch new requests appear in Apps → Live Activity. If the connection port is busy, free the port and choose Retry.",
+            "Scroll to the last Visa draft or Yukon report even in a narrow window."
+          ]
+        },
+        {
           "id": "desktop-0-12-0-beta-4-voice",
           "date": "2026-12-26",
           "version": "Mac 0.12.0-beta.4 (2682)",

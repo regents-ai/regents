@@ -17,9 +17,9 @@
       "stableUpdateFeed": "https://github.com/regents-ai/cloak/releases/latest/download/appcast.xml"
     },
     "macosBeta": {
-      "version": "0.12.0-beta.4",
+      "version": "0.12.0-beta.5",
       "channel": "beta",
-      "tag": "0.12.0-beta.4-2682"
+      "tag": "0.12.0-beta.5-2696"
     },
     "windows": {
       "version": "0.11.5",
@@ -112,11 +112,11 @@
           "desktop/crates/cloak-desktop/src/spheres/cloud/overview/wallet_center.rs",
           "desktop/crates/cloak-desktop/src/spheres/cloud/overview/wallet_center/editor.rs"
         ],
-        "liveFilesSha256": "sha256:0807ab0c27468020823366e9ac3ccc5613da21b2b5befa36cff9ee6ac4018e15",
+        "liveFilesSha256": "sha256:b926e3ea33c5c5813ab1c050b52afc4fd9f2e0e9380b8418c1f107c0452c69cb",
         "platforms": {
           "macos": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:0807ab0c27468020823366e9ac3ccc5613da21b2b5befa36cff9ee6ac4018e15",
+            "expectedFilesSha256": "sha256:b926e3ea33c5c5813ab1c050b52afc4fd9f2e0e9380b8418c1f107c0452c69cb",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -124,7 +124,7 @@
           },
           "windows": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:0807ab0c27468020823366e9ac3ccc5613da21b2b5befa36cff9ee6ac4018e15",
+            "expectedFilesSha256": "sha256:b926e3ea33c5c5813ab1c050b52afc4fd9f2e0e9380b8418c1f107c0452c69cb",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -132,7 +132,7 @@
           },
           "linux": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:0807ab0c27468020823366e9ac3ccc5613da21b2b5befa36cff9ee6ac4018e15",
+            "expectedFilesSha256": "sha256:b926e3ea33c5c5813ab1c050b52afc4fd9f2e0e9380b8418c1f107c0452c69cb",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -202,11 +202,11 @@
           "desktop/crates/cloak-desktop/src/spheres/cloud/overview/wallet_center/editor.rs",
           "desktop/crates/cloak-desktop/src/spheres/cloud/overview/wallet_center/permissions.rs"
         ],
-        "liveFilesSha256": "sha256:4110fc834f417c1b9074e42c5c2a1529d3707cd30ce93df38a6cbee79b334311",
+        "liveFilesSha256": "sha256:8ee879d7fd3fbf4ef44e858ea108a14d1751d5ce76f55cc849f57e480c45d330",
         "platforms": {
           "macos": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:4110fc834f417c1b9074e42c5c2a1529d3707cd30ce93df38a6cbee79b334311",
+            "expectedFilesSha256": "sha256:8ee879d7fd3fbf4ef44e858ea108a14d1751d5ce76f55cc849f57e480c45d330",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -214,7 +214,7 @@
           },
           "windows": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:4110fc834f417c1b9074e42c5c2a1529d3707cd30ce93df38a6cbee79b334311",
+            "expectedFilesSha256": "sha256:8ee879d7fd3fbf4ef44e858ea108a14d1751d5ce76f55cc849f57e480c45d330",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -222,7 +222,7 @@
           },
           "linux": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:4110fc834f417c1b9074e42c5c2a1529d3707cd30ce93df38a6cbee79b334311",
+            "expectedFilesSha256": "sha256:8ee879d7fd3fbf4ef44e858ea108a14d1751d5ce76f55cc849f57e480c45d330",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -299,11 +299,11 @@
           "wallet/starfish-native/src/spend.rs",
           "wallet/starfish-native/src/vault.rs"
         ],
-        "liveFilesSha256": "sha256:38330e8dd6be9dbd31cbba2548f31ec6984ee1b839e45af63a1de6abac4a1a14",
+        "liveFilesSha256": "sha256:a6fc37427b78bec526b4bc973a7bf0e8c2210e3cb636e770228acaf3649f6b7c",
         "platforms": {
           "macos": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:38330e8dd6be9dbd31cbba2548f31ec6984ee1b839e45af63a1de6abac4a1a14",
+            "expectedFilesSha256": "sha256:a6fc37427b78bec526b4bc973a7bf0e8c2210e3cb636e770228acaf3649f6b7c",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -311,7 +311,7 @@
           },
           "windows": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:38330e8dd6be9dbd31cbba2548f31ec6984ee1b839e45af63a1de6abac4a1a14",
+            "expectedFilesSha256": "sha256:a6fc37427b78bec526b4bc973a7bf0e8c2210e3cb636e770228acaf3649f6b7c",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -319,7 +319,7 @@
           },
           "linux": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:38330e8dd6be9dbd31cbba2548f31ec6984ee1b839e45af63a1de6abac4a1a14",
+            "expectedFilesSha256": "sha256:a6fc37427b78bec526b4bc973a7bf0e8c2210e3cb636e770228acaf3649f6b7c",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -943,11 +943,11 @@
           "desktop/crates/cloak-desktop/src/spheres/private_funds/tacit.rs",
           "reference/fixtures/tacit-pay.v1.json"
         ],
-        "liveFilesSha256": "sha256:15df0887f9f32fa2cbc0f65ddb4933ac8e5031ad92f93f0eb0e7281fc7c5ecd8",
+        "liveFilesSha256": "sha256:c1ffee49face7158ee7673d5de367e5e5e596564d0ba7899efe00eb26373131f",
         "platforms": {
           "rust_core": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:15df0887f9f32fa2cbc0f65ddb4933ac8e5031ad92f93f0eb0e7281fc7c5ecd8",
+            "expectedFilesSha256": "sha256:c1ffee49face7158ee7673d5de367e5e5e596564d0ba7899efe00eb26373131f",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -955,7 +955,7 @@
           },
           "macos": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:15df0887f9f32fa2cbc0f65ddb4933ac8e5031ad92f93f0eb0e7281fc7c5ecd8",
+            "expectedFilesSha256": "sha256:c1ffee49face7158ee7673d5de367e5e5e596564d0ba7899efe00eb26373131f",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -963,7 +963,7 @@
           },
           "windows": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:15df0887f9f32fa2cbc0f65ddb4933ac8e5031ad92f93f0eb0e7281fc7c5ecd8",
+            "expectedFilesSha256": "sha256:c1ffee49face7158ee7673d5de367e5e5e596564d0ba7899efe00eb26373131f",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -971,7 +971,7 @@
           },
           "linux": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:15df0887f9f32fa2cbc0f65ddb4933ac8e5031ad92f93f0eb0e7281fc7c5ecd8",
+            "expectedFilesSha256": "sha256:c1ffee49face7158ee7673d5de367e5e5e596564d0ba7899efe00eb26373131f",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -1108,11 +1108,11 @@
           "desktop/helpers/macos-dictate/cloak-dictate.swift",
           "desktop/scripts/build_macos_dev.sh"
         ],
-        "liveFilesSha256": "sha256:4cba12bc7900ad4019326945ed1663aa0972ec3ae5f862122d2c31d3c25ca5f0",
+        "liveFilesSha256": "sha256:b64bfbeec7463075b54389748c13e32d408a21f75b83d123d49770e40339e6c1",
         "platforms": {
           "macos": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:4cba12bc7900ad4019326945ed1663aa0972ec3ae5f862122d2c31d3c25ca5f0",
+            "expectedFilesSha256": "sha256:b64bfbeec7463075b54389748c13e32d408a21f75b83d123d49770e40339e6c1",
             "command": null,
             "suite": null,
             "configuration": null,

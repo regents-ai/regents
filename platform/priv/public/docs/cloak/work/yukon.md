@@ -1,6 +1,8 @@
 > **Cloak 0.11.x guide** · [Mac {{cloak_docs_release}}](/docs/cloak#mac-beta)
 
-**Mac beta.** In **Work → Yukon**, pin a result before refreshing. Compare it with the new result, search reports saved on this Mac or open **Runs** to follow several agents.
+**Mac beta.** In a narrow window, open **More** to choose a Work page. Scroll inside the list to reach older reports or Visa drafts.
+
+In **Work → Yukon**, pin a result before refreshing. Compare it with the new result, search reports saved on this Mac or open **Runs** to follow several agents.
 
 **Yukon Research Workbench** (**Work → Yukon** in Cloak `0.11.0` Beta) brings reproducible benchmark analysis, read-only local repository inspection, offline **Privacy Shield** secret scanning, and Cross-Cloak navigation directly into Regents Cloak—without ever auto-executing coding agents or spawning the `yukon` CLI in the background.
 
