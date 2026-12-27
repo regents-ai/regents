@@ -2,6 +2,30 @@
 
 **Mac beta.** After upgrading from 0.11.12, open an earlier note to check its edited transcript and any actions you saved or dismissed.
 
+## Try local voice on Mac
+
+**Only a dot while speaking?** Build 2682 can detect sound without recognizing words. Click the square Stop button or press **Escape**. Type your question in **Quill → Chat**. You can try **Play example** without using the microphone.
+
+Live conversation requires macOS 26 or later and [Mac beta 4 build 2682](/docs/cloak/install#mac-beta). Start a local model and choose a speech language installed on your Mac. Live replies use the Mac’s voice. The Supertonic download is optional.
+
+1. Open **Local → Voice**. Choose **Play example** to try a sample contract.
+2. Click the large microphone at the top and allow access if asked. Ask “How many days are in six weeks?” Pause for a reply.
+3. Ask “How many hours is that?” Say **“Stop”** to interrupt the reply. The microphone stays on, even when you switch apps.
+4. To end the call, say **“Stop listening”** or click the wave in the Mac menu bar. In Cloak, click the crown or press **Escape**.
+5. Choose **Show conversation** to read the full transcript.
+
+Check file counts against the source. With **Ask Each Time**, a local tool can stay off even if Quill gives a number.
+
+For a draft you can review, hold **Control+Shift+Space** while speaking. Release to edit. Choose **Send** when ready.
+
+### Save a note
+
+Use the small microphone in **Voice Notes** to record a note. Select **Save**, check names and dates, then choose **Summarize**. Review **Tasks** against the transcript. If recording stops early, edit the words already captured.
+
+For offline translation, choose two languages under **Translate**. Cloak supports English, French, German, Italian, Portuguese and Spanish.
+
+## Voice Notes in 0.11.x
+
 **Voice Notes** (**Local → Voice & Media → Voice Notes**, plus inline **Voice** dictation in **Chat** and **Quick Bar**) turns spoken thoughts, meetings, and imported audio or video files into searchable transcripts, structured summaries, and action items **100% offline**. Zero audio bytes and zero transcript bytes ever touch a cloud server unless you explicitly copy text into a cloud thread yourself.
 
 > Transcribe locally, then check names, dates and commitments against the recording. Review the audience and remove private details before sharing a summary.

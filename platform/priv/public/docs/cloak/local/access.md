@@ -4,6 +4,8 @@
 
 Start with the smallest folder that contains the material you need. In **Local → Offline Packs → Local Access**, approve the folder for a local chat. Check the active [project](/docs/cloak/local/projects) before searching.
 
+In Mac beta 4 build 2682, search within a Chinese or Japanese sentence without adding spaces. For example, search for **更新日** to find **契約更新日** in a Japanese agreement. Cloak updates the search index on first use.
+
 ## Find the actual source
 
 Suppose your supplier agreement has changed. Search for **renewal**, **notice** and **termination** in **Local → Files**. Open the relevant passage and check the filename, date and surrounding paragraph. A later amendment can change the answer.

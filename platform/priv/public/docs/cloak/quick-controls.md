@@ -2,6 +2,10 @@
 
 **Mac beta.** Click the crown in the menu bar to pause app requests, switch providers, check spending limits or turn on Incognito.
 
+**Voice in build 2682.** With a local model running on macOS 26 or later, click the microphone in an empty **Local** Quick Bar to talk. The microphone stays on when you switch apps. Click the menu bar wave to stop or right-click it for the usual menu. In Cloak, **Escape** ends the call. If only a dot appears while you speak, stop and type your question.
+
+To dictate a draft instead, hold **Control+Shift+Space** while you speak. Release the keys, check the text and choose **Send**.
+
 Press **Command + Option + 1** to return to Chat. In the model picker, Escape clears the search first. Press it again to close the picker and keep typing. On supported Macs, you can also choose Apple Intelligence in Quick Bar. Check that the model is ready in macOS before asking about a file.
 
 Cloak is built so you do not have to switch windows or copy sensitive text into a browser every time you have a quick question or want to check your clipboard before pasting. Three lightweight surfaces keep Local AI, Private Cloud AI, Cloak Incognito status, and your active Security Profile one click or keystroke away: the **Menu Bar Popover**, the **Floating Quick Bar**, and the **6-Sector Apps Radial Command Wheel** (upgraded in `0.11.4` across macOS, Windows, and Linux).
