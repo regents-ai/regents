@@ -8,7 +8,7 @@ Regents Cloak ships native installers for **macOS** (Apple silicon), **Windows**
 
 **From beta 4 (2670) or beta 3 (2643)**
 
-Check the build number in Updates. Build 2682 adds [local voice](/docs/cloak/local/voice-notes) on macOS 26 or later. Both beta 4 builds show the same version name.
+Check the build number in Updates. Build 2682 adds [local voice](/docs/cloak/local/voice-notes) on macOS 26 or later. Both beta 4 builds show the same version name. If only a dot appears while you speak, press **Escape** and type your question.
 
 1. Choose **Cloak → Check for Updates**. Check that **Beta** is selected.
 2. Choose **Download**. Open **Checksum Verified** to compare the installer with GitHub.

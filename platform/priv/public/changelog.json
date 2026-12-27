@@ -3335,7 +3335,7 @@
           "date": "2026-12-26",
           "version": "Mac 0.12.0-beta.4 (2682)",
           "title": "Talk to a local model and follow the transcript",
-          "summary": "Build 2682 adds spoken conversations on macOS 26 or later. On beta 3 or beta 4 build 2670, choose Check for Updates, Download, then Install and Restart.",
+          "summary": "Build 2682 adds local voice on macOS 26 or later. If you see only a dot while speaking, click Stop and type your question. To update from beta 3 or build 2670, choose Check for Updates, Download, then Install and Restart.",
           "improvements": [
             "Start a local model. In Local → Voice, click the microphone once. Follow the transcript, interrupt the reply or ask another question. Press Escape to stop.",
             "The microphone stays on when you switch apps. Click the wave in the Mac menu bar to stop listening.",

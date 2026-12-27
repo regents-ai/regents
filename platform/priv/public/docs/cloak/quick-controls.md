@@ -2,7 +2,7 @@
 
 **Mac beta.** Click the crown in the menu bar to pause app requests, switch providers, check spending limits or turn on Incognito.
 
-**Voice in build 2682.** With a local model running on macOS 26 or later, click the microphone in an empty **Local** Quick Bar to talk. The microphone stays on when you switch apps. Click the menu bar wave to stop or right-click it for the usual menu. In Cloak, **Escape** ends the call.
+**Voice in build 2682.** With a local model running on macOS 26 or later, click the microphone in an empty **Local** Quick Bar to talk. The microphone stays on when you switch apps. Click the menu bar wave to stop or right-click it for the usual menu. In Cloak, **Escape** ends the call. If only a dot appears while you speak, stop and type your question.
 
 To dictate a draft instead, hold **Control+Shift+Space** while you speak. Release the keys, check the text and choose **Send**.
 

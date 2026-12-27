@@ -6,7 +6,7 @@
 
 With [Mac beta 4 build 2682](/docs/cloak/install#mac-beta) on macOS 26 or later, start a local model. Open an empty **Quick Bar**, choose **Local** and click the microphone. Pause for a spoken reply. Ask a follow-up, interrupt the answer or press **Escape** to finish.
 
-The microphone stays on when you switch apps. [See how to stop listening](/docs/cloak/local/voice-notes).
+The microphone stays on when you switch apps. If you see only a dot while speaking, [stop listening](/docs/cloak/local/voice-notes) and type your question.
 
 ### Ask about a scan
 
