@@ -4,7 +4,7 @@
 
 > Check the selected model’s retention terms and how you will pay. A retention policy concerns what happens after processing. Review the outgoing [request](/docs/cloak/chat) separately.
 
-**Mac beta 5.** Chats and connected apps can use a Surplus API key at the same time. If you pay from a wallet, Cloak handles one payment at a time. Check the previous request before you retry a payment.
+**Mac beta 5 and later.** Chats and connected apps can use a Surplus API key at the same time. If you pay from a wallet, Cloak handles one payment at a time. Check the previous request before you retry a payment.
 
 ## Key Features & `:zdr` / Permit2 Design
 

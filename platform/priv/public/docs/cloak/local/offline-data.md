@@ -1,6 +1,6 @@
 > **Cloak 0.11.x guide** · [Mac {{cloak_docs_release}}](/docs/cloak#mac-beta)
 
-**Mac beta.** In **Local → Backup & Restore**, select the parts of an encrypted backup to restore. Reopen the restored notes and projects before removing any original copy. Back up [wallets](/docs/cloak/wallets) separately.
+**Mac beta.** In **Local → Offline Packs → Backup & Restore**, select the parts of an encrypted backup to restore. Reopen the restored notes and projects before removing any original copy. Back up [wallets](/docs/cloak/wallets) separately.
 
 Open **Offline Packs** to check which downloads require Tor. If a download pauses, open **Connections** from that download to check your network. You can remove a partial download to free disk space.
 

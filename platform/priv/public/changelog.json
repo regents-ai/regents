@@ -3331,6 +3331,25 @@
       "label": "Cloak",
       "releases": [
         {
+          "id": "desktop-0-12-0-beta-6",
+          "date": "2026-12-28",
+          "version": "Mac 0.12.0-beta.6 (2705)",
+          "title": "Correct a spoken question and keep going",
+          "summary": "Ask Voice to highlight a control, see why a local task paused or collapse the sidebar to make room.",
+          "improvements": [
+            "Change your question as you speak. Quill waits for the correction and ignores brief taps during a pause.",
+            "In Local → Voice, say “Show me the language.” Answer “From” or “To”, then try “The other one.”",
+            "Guide a local task in Quill → Agents. Expand its steps to see what Cloak could verify.",
+            "Collapse the sidebar and keep the current page in view. Compare Cloud receipts by amount or check the last 24 hours of activity.",
+            "Open Connection Settings from local model setup or Money."
+          ],
+          "fixes": [
+            "A stalled download shows how much is saved. Cancelling clears the waiting message. Resume appears only when there’s saved progress. If a file fails verification, try the download again.",
+            "Opening Monerium no longer closes Cloak.",
+            "Fixed a case where Voice listened to a silent audio channel. We checked the fix with generated speech. Physical microphone testing is still pending."
+          ]
+        },
+        {
           "id": "desktop-0-12-0-beta-5",
           "date": "2026-12-27",
           "version": "Mac 0.12.0-beta.5 (2696)",

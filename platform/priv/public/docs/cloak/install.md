@@ -4,15 +4,15 @@ Regents Cloak ships native installers for **macOS** (Apple silicon), **Windows**
 
 ## Mac beta
 
-**{{cloak_docs_release}}** runs on Apple silicon with macOS 15 or later. Finish active tasks and back up your data. [Back up each wallet](/docs/cloak/wallets) separately. A chat backup cannot restore wallet keys.
+**{{cloak_docs_release}} (2705)** runs on Apple silicon with macOS 15 or later. Finish active tasks and back up your data. [Back up each wallet](/docs/cloak/wallets) separately. A chat backup cannot restore wallet keys.
 
-**Known voice issue** · If live transcription shows only a dot, click the wave in the menu bar to stop listening. Then type in **Quill → Chat**. [Voice help](/docs/cloak/local/voice-notes)
+**Voice help** · If live transcription shows only a dot, click the wave in the menu bar to stop listening. Then type in **Quill → Chat**. [Troubleshoot Voice](/docs/cloak/local/voice-notes)
 
-**From beta 3 or 4**
+**From beta 3, 4 or 5**
 
 1. Choose **Cloak → Check for Updates**. Check that **Beta** is selected.
 2. Choose **Download**. Open **Checksum Verified** to compare the installer with GitHub.
-3. Choose **Install and Restart**. After Cloak reopens, look for **0.12.0-beta.5 (2696)** in Updates.
+3. Choose **Install and Restart**. After Cloak reopens, look for **0.12.0-beta.6 (2705)** in Updates.
 
 If verification fails, keep your current copy. Retry the download or use the manual steps below.
 
@@ -21,17 +21,17 @@ If verification fails, keep your current copy. Retry the download or use the man
 1. Open **Settings → Updates**. Choose **Beta** and click **Check Now**.
 2. Select **Download & Verify**. Wait for **Update verified**, then open the verified installer.
 3. Quit Cloak. Drag the new copy to **Applications**, choose **Replace**, then open Cloak from **Applications**.
-4. Check for **0.12.0-beta.5 (2696)** in Updates. Your existing beta profile stays in place.
+4. Check for **0.12.0-beta.6 (2705)** in Updates. Your existing beta profile stays in place.
 
-**Manual download** · [Get the Mac beta](https://github.com/regents-ai/cloak/releases/tag/0.12.0-beta.5-2696). To check a copy in Downloads, run this command in Terminal and compare all 64 characters with the matching filename in [SHA256SUMS.txt](https://github.com/regents-ai/cloak/releases/download/0.12.0-beta.5-2696/SHA256SUMS.txt).
+**Manual download** · [Get the Mac beta](https://github.com/regents-ai/cloak/releases/tag/0.12.0-beta.6-2705). To check a copy in Downloads, run this command in Terminal and compare all 64 characters with the matching filename in [SHA256SUMS.txt](https://github.com/regents-ai/cloak/releases/download/0.12.0-beta.6-2705/SHA256SUMS.txt).
 
 ```sh
-shasum -a 256 ~/Downloads/Regents-Cloak-0.12.0-beta.5-2696.dmg
+shasum -a 256 ~/Downloads/Regents-Cloak-0.12.0-beta.6-2705.dmg
 ```
 
 **From 0.11.x** · In **Settings → General → Update Channel**, choose **Beta**, then **Check for Updates**. The **Current Stable** line still shows the stable release.
 
-After upgrading, open **Local → Archive → Chats from Cloak 0.11.x**. Leave **Source folder** blank for the default location and choose **Import chats**. Reopen a conversation to check the copy. Keep your originals. Check **Local → Backup & Restore** for encrypted history and saved connections. Restored connections start paused. Review each app’s permissions and spending limit before resuming it.
+After upgrading, open **Local → Offline Packs → Backup & Restore → Chats from Cloak 0.11.x**. Leave **Source folder** blank for the default location and choose **Import chats**. Reopen a conversation to check the copy. Keep your originals. Use **Backup & Restore** for encrypted history and saved connections. Restored connections start paused. Review each app’s permissions and spending limit before resuming it.
 
 The rest of this guide describes 0.11.x.
 
