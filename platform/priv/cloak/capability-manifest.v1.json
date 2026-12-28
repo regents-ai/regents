@@ -17,9 +17,9 @@
       "stableUpdateFeed": "https://github.com/regents-ai/cloak/releases/latest/download/appcast.xml"
     },
     "macosBeta": {
-      "version": "0.12.0-beta.5",
+      "version": "0.12.0-beta.6",
       "channel": "beta",
-      "tag": "0.12.0-beta.5-2696"
+      "tag": "0.12.0-beta.6-2705"
     },
     "windows": {
       "version": "0.11.5",
@@ -112,11 +112,11 @@
           "desktop/crates/cloak-desktop/src/spheres/cloud/overview/wallet_center.rs",
           "desktop/crates/cloak-desktop/src/spheres/cloud/overview/wallet_center/editor.rs"
         ],
-        "liveFilesSha256": "sha256:b926e3ea33c5c5813ab1c050b52afc4fd9f2e0e9380b8418c1f107c0452c69cb",
+        "liveFilesSha256": "sha256:baae477ebbed8b324be6619b58f114d59de065dd5119c53bfd2d17ad31588306",
         "platforms": {
           "macos": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:b926e3ea33c5c5813ab1c050b52afc4fd9f2e0e9380b8418c1f107c0452c69cb",
+            "expectedFilesSha256": "sha256:baae477ebbed8b324be6619b58f114d59de065dd5119c53bfd2d17ad31588306",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -124,7 +124,7 @@
           },
           "windows": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:b926e3ea33c5c5813ab1c050b52afc4fd9f2e0e9380b8418c1f107c0452c69cb",
+            "expectedFilesSha256": "sha256:baae477ebbed8b324be6619b58f114d59de065dd5119c53bfd2d17ad31588306",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -132,7 +132,7 @@
           },
           "linux": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:b926e3ea33c5c5813ab1c050b52afc4fd9f2e0e9380b8418c1f107c0452c69cb",
+            "expectedFilesSha256": "sha256:baae477ebbed8b324be6619b58f114d59de065dd5119c53bfd2d17ad31588306",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -202,11 +202,11 @@
           "desktop/crates/cloak-desktop/src/spheres/cloud/overview/wallet_center/editor.rs",
           "desktop/crates/cloak-desktop/src/spheres/cloud/overview/wallet_center/permissions.rs"
         ],
-        "liveFilesSha256": "sha256:8ee879d7fd3fbf4ef44e858ea108a14d1751d5ce76f55cc849f57e480c45d330",
+        "liveFilesSha256": "sha256:8b8c0ae13d8f40df6dcc7de2454229a70ce7cb321d36fef4728ec330f6209ede",
         "platforms": {
           "macos": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:8ee879d7fd3fbf4ef44e858ea108a14d1751d5ce76f55cc849f57e480c45d330",
+            "expectedFilesSha256": "sha256:8b8c0ae13d8f40df6dcc7de2454229a70ce7cb321d36fef4728ec330f6209ede",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -214,7 +214,7 @@
           },
           "windows": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:8ee879d7fd3fbf4ef44e858ea108a14d1751d5ce76f55cc849f57e480c45d330",
+            "expectedFilesSha256": "sha256:8b8c0ae13d8f40df6dcc7de2454229a70ce7cb321d36fef4728ec330f6209ede",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -222,7 +222,7 @@
           },
           "linux": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:8ee879d7fd3fbf4ef44e858ea108a14d1751d5ce76f55cc849f57e480c45d330",
+            "expectedFilesSha256": "sha256:8b8c0ae13d8f40df6dcc7de2454229a70ce7cb321d36fef4728ec330f6209ede",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -812,7 +812,7 @@
         "trackedFiles": [
           "core/crates/cloak-core/src/models.rs"
         ],
-        "liveFilesSha256": "sha256:7a25193c6a2a3660e2c5c440ea40d1fd1a7c1e0bb153b9e19cf00091ad146a6a",
+        "liveFilesSha256": "sha256:9d367e01d7f2652c7c97b9e03b646d96509e735dc2d6dc1f329c9ba7f1885814",
         "platforms": {}
       },
       "releasedArtifactAvailability": {
@@ -1108,11 +1108,11 @@
           "desktop/helpers/macos-dictate/cloak-dictate.swift",
           "desktop/scripts/build_macos_dev.sh"
         ],
-        "liveFilesSha256": "sha256:b64bfbeec7463075b54389748c13e32d408a21f75b83d123d49770e40339e6c1",
+        "liveFilesSha256": "sha256:18db27b178f6c391e76a89e48318f08efa9dfdfa5fa26c40978396db4341c643",
         "platforms": {
           "macos": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:b64bfbeec7463075b54389748c13e32d408a21f75b83d123d49770e40339e6c1",
+            "expectedFilesSha256": "sha256:18db27b178f6c391e76a89e48318f08efa9dfdfa5fa26c40978396db4341c643",
             "command": null,
             "suite": null,
             "configuration": null,

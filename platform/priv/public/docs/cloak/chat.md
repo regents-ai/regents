@@ -4,6 +4,12 @@
 
 In **Quill → Chat**, choose **… → Rename** beside a chat. Press Return to save or Esc to cancel. Your draft stays put. Choose **+ New** to start a chat outside the search results.
 
+### Guide a local task in beta 6
+
+Start a local project task in **Local Only**. Open **Quill → Agents → Agent controls**, choose **Guide by voice** and give a correction. Your project permissions still apply.
+
+Move the pointer in Cloak, type or switch apps to pause. Let the current step finish. Expand the steps in Chat to check any uncertain result before retrying. Ending voice leaves the task open. Choose **Stop** on the task to end it.
+
 ### Talk to Quill
 
 With [Mac beta 4 build 2682 or later](/docs/cloak/install#mac-beta) on macOS 26 or later, start a local model. Open an empty **Quick Bar**, choose **Local** and click the microphone. Pause for a spoken reply. Ask a follow-up, interrupt the answer or press **Escape** to finish.
@@ -20,7 +26,7 @@ Drop a receipt, PDF or document into Quill. Check the text Cloak read on your Ma
 2. Select **Try sample markets**. With Conviction on, send “I think Atlas 4 will be public by January 31, 2030.” When the model finishes, return to Predict and check the quote. All sample markets are fictional.
 3. Check the forecast before saving it. Open **Memory** to correct or forget a saved forecast. Forgetting it leaves the chat in place.
 
-**Paper sizing** never places an order. **Load Coinbase markets** requests a public event list using the Coinbase CLI. It sends no chat text. **Open Coinbase** uses the same Coinbase for Agents account as Money and Work. See the [Quill walkthrough](https://github.com/regents-ai/cloak/blob/0.12.0-beta.5-2696/docs/quill.md) for what stays saved after a restart.
+**Paper sizing** never places an order. **Load Coinbase markets** requests a public event list using the Coinbase CLI. It sends no chat text. **Open Coinbase** uses the same Coinbase for Agents account as Money and Work. See the [Quill walkthrough](https://github.com/regents-ai/cloak/blob/0.12.0-beta.6-2705/docs/quill.md) for what stays saved after a restart.
 
 ### Compare a forecast
 

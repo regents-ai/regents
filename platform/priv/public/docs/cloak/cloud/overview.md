@@ -4,6 +4,8 @@
 
 **Cloud AI** (`⌘⌥3` / `Ctrl+Alt+3`) lets you compare remote providers and choose how to connect. Each provider has its own billing, account and privacy terms.
 
+**In beta 6**, open **Cloud → Activity** to compare receipt amounts. The 24-hour chart shows how many receipts arrived each hour. It stays still with **Reduce Motion**. Check the receipt itself for refunds or an amount still awaiting confirmation.
+
 ## Decide what to send
 
 Start a new cloud chat and share just the excerpt a second reader needs. Check the provider, model, outgoing text and price. A reply in an existing thread can draw on earlier messages or a summary. For material that must stay on your computer, use [Local AI](/docs/cloak/local/models).

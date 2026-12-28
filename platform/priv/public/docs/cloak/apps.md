@@ -4,7 +4,7 @@
 
 - In **Apps → Live Activity**, watch for the first request. Clear the filter if a request is missing. Check the app name before you grant access.
 - If another app uses the same port, free the port or choose a different one. Click **Retry** and look for **Listening**.
-- Restoring a saved connection in **Local → Backup & Restore** leaves it paused. Resume only the apps you want to use.
+- Restoring a saved connection in **Local → Offline Packs → Backup & Restore** leaves it paused. Resume only the apps you want to use.
 - Check the app’s permissions and spending limit. To keep work on the Mac, choose a local model for the task. Approve the provider and model before using Cloud.
 - Follow each worker in Chat. In **Quill → Agents**, review requests or stop one worker. A second opinion gets a separate question without your tools or project files.
 - In **Apps**, pause just that app or remove its tools-only connection to revoke its key. After a port change, use the address shown in Apps.

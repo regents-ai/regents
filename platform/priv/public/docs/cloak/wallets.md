@@ -2,6 +2,8 @@
 
 ## Mac beta
 
+**In beta 6**, open **Money** to reach Monerium or review **Connection Settings**. In a small window, use **Show Money sidebar** to see the available services.
+
 Open **Cloud → Wallets**. Existing connections keep their addresses until you change them. Select an app and confirm the account it should use. Sharing a public address can link activity across apps. Changing connections leaves your funds and any on-chain permissions in place.
 
 ### Back up each wallet
@@ -10,7 +12,7 @@ Open **Cloud → Wallets**. Existing connections keep their addresses until you 
 - **Existing provider keys** · Keep the original `.cloakvault` for keys included in that export.
 - **Tacit** · Save a separate `.cloakstar` for your Starfish wallet. See [Tacit recovery](/docs/cloak/private/aztec-tacit).
 
-Store passwords separately from backup files. Importing chats does not restore a wallet. Review [wallet recovery options](https://github.com/regents-ai/cloak/blob/0.12.0-beta.5-2696/docs/shared-wallet.md) before changing devices.
+Store passwords separately from backup files. Importing chats does not restore a wallet. Review [wallet recovery options](https://github.com/regents-ai/cloak/blob/0.12.0-beta.6-2705/docs/shared-wallet.md) before changing devices.
 
 ## On 0.11.x
 
