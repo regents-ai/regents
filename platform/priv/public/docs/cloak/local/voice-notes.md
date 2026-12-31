@@ -4,17 +4,19 @@
 
 ## Try local voice on Mac
 
-**Only a dot while speaking?** Beta 6 fixes a case where Cloak listened to a silent audio channel. We checked the fix with generated speech. We haven’t verified it with a physical microphone yet. If the meter moves but no words appear, click the square Stop button or press **Escape**. Type your question in **Quill → Chat**. You can try **Play example** without using the microphone.
+**Only a dot while speaking?** Beta 6 fixes a case where Cloak listened to a silent audio channel. We checked the fix with generated speech. We haven’t verified it with a physical microphone yet. If the meter moves but no words appear, choose **Stop voice** or press **Escape**. Type your question in **Quill → Chat**. You can try **Play example** without using the microphone.
 
 Live conversation requires macOS 26 or later and [Mac beta 4 build 2682 or later](/docs/cloak/install#mac-beta). Start a local model and choose a speech language installed on your Mac. Live replies use the Mac’s voice. The Supertonic download is optional.
 
 1. Open **Local → Voice**. Choose **Play example** to try a sample contract.
 2. Click the large microphone at the top and allow access if asked. Ask “How many days are in six weeks?” Pause for a reply.
 3. Ask “How many hours is that?” Say **“Stop”** to interrupt the reply. The microphone stays on, even when you switch apps.
-4. To end the call, say **“Stop listening”** or click the wave in the Mac menu bar. In Cloak, click the crown or press **Escape**.
+4. To end the call, say **“Stop listening”** or click the wave in the Mac menu bar. In Cloak, choose **Stop voice** or press **Escape**.
 5. Choose **Show conversation** to read the full transcript.
 
-**Try this in beta 6.** Ask “How many days are in five weeks, actually six weeks?” Pause after the correction. In **Show conversation**, one check means **Received by the model**. Two checks mean **Answered**.
+**In beta 7**, two ribbons move as you speak or dictate. Say the name of a supported integration to see its icon. The icon alone doesn’t open the app or grant access.
+
+**Try a correction.** Ask “How many days are in five weeks, actually six weeks?” Pause after the correction. In **Show conversation**, one check means **Received by the model**. Two checks mean **Answered**.
 
 To find a setting without changing it, say “Show me the language” in **Local → Voice**. When Quill asks “From or To?”, say “To.” Say “The other one” to highlight **From**. Move the pointer or leave the page to end the choice.
 

@@ -3331,6 +3331,26 @@
       "label": "Cloak",
       "releases": [
         {
+          "id": "desktop-0-12-0-beta-7",
+          "date": "2026-12-31",
+          "version": "Mac 0.12.0-beta.7 (2718)",
+          "title": "Follow agent requests and replies in Quill",
+          "summary": "Expand Team under a reply to see who got a request and what came back. From beta 6, choose Check for Updates, Download, then Install and Restart.",
+          "improvements": [
+            "Follow Nanocode reviews and connected agents in Team. Match two replies from the same agent even if they arrive out of order.",
+            "Open a result to draft a reply or continue with Quill. Review the message before sending it.",
+            "Filter Live Activity by permission or status. Open a receipt to see the full request ID.",
+            "In Apps & Rules, preview private words alone or in a sample message.",
+            "In Voice and dictation, two ribbons follow your speech and form an icon when you name a supported integration.",
+            "Cloak does less work when listing saved knowledge, browsing the Library and importing an AI profile."
+          ],
+          "fixes": [
+            "Review opens the matching request. Declining one request keeps the other results available.",
+            "Blocked requests appear once in Routing. Back stays in reach on small screens.",
+            "Private words previews show the full example, including matches at the end."
+          ]
+        },
+        {
           "id": "desktop-0-12-0-beta-6",
           "date": "2026-12-28",
           "version": "Mac 0.12.0-beta.6 (2705)",

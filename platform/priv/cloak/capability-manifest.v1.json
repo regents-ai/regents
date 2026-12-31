@@ -17,9 +17,9 @@
       "stableUpdateFeed": "https://github.com/regents-ai/cloak/releases/latest/download/appcast.xml"
     },
     "macosBeta": {
-      "version": "0.12.0-beta.6",
+      "version": "0.12.0-beta.7",
       "channel": "beta",
-      "tag": "0.12.0-beta.6-2705"
+      "tag": "0.12.0-beta.7-2718"
     },
     "windows": {
       "version": "0.11.5",
@@ -475,11 +475,11 @@
           "app/Sources/RegentsCloak/ConnectedApps/AgentHomeView.swift",
           "core/crates/cloak-core/src/agent_home.rs"
         ],
-        "liveFilesSha256": "sha256:fabd54d7df73a370e9761e5b466a6affd1d9f306186946e0d1128b431eedbba4",
+        "liveFilesSha256": "sha256:a94f0a436d1bf8a94104145edaf3ce140482f696e42e8c1ebe863f57876a77de",
         "platforms": {
           "rust_core": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:fabd54d7df73a370e9761e5b466a6affd1d9f306186946e0d1128b431eedbba4",
+            "expectedFilesSha256": "sha256:a94f0a436d1bf8a94104145edaf3ce140482f696e42e8c1ebe863f57876a77de",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -487,7 +487,7 @@
           },
           "macos": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:fabd54d7df73a370e9761e5b466a6affd1d9f306186946e0d1128b431eedbba4",
+            "expectedFilesSha256": "sha256:a94f0a436d1bf8a94104145edaf3ce140482f696e42e8c1ebe863f57876a77de",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -538,11 +538,11 @@
           "core/crates/cloak-core/src/agent_home.rs",
           "core/crates/cloak-core/src/approval_contract.rs"
         ],
-        "liveFilesSha256": "sha256:0f14f6719d19f099ebc8204e389ee08b1e93c1293e2909abe47492010440ac2f",
+        "liveFilesSha256": "sha256:7eef3caf010e5b1997553de1b6dd464e86e3037a043c1700634a6ad95614ddbf",
         "platforms": {
           "rust_core": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:0f14f6719d19f099ebc8204e389ee08b1e93c1293e2909abe47492010440ac2f",
+            "expectedFilesSha256": "sha256:7eef3caf010e5b1997553de1b6dd464e86e3037a043c1700634a6ad95614ddbf",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -550,7 +550,7 @@
           },
           "macos": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:0f14f6719d19f099ebc8204e389ee08b1e93c1293e2909abe47492010440ac2f",
+            "expectedFilesSha256": "sha256:7eef3caf010e5b1997553de1b6dd464e86e3037a043c1700634a6ad95614ddbf",
             "command": null,
             "suite": null,
             "configuration": null,
@@ -1108,11 +1108,11 @@
           "desktop/helpers/macos-dictate/cloak-dictate.swift",
           "desktop/scripts/build_macos_dev.sh"
         ],
-        "liveFilesSha256": "sha256:18db27b178f6c391e76a89e48318f08efa9dfdfa5fa26c40978396db4341c643",
+        "liveFilesSha256": "sha256:fdad4b45e340a580fd91e8450ad47c59156e2ff0589422056f8bc57b2ce29739",
         "platforms": {
           "macos": {
             "status": "awaiting_behavioral_verification",
-            "expectedFilesSha256": "sha256:18db27b178f6c391e76a89e48318f08efa9dfdfa5fa26c40978396db4341c643",
+            "expectedFilesSha256": "sha256:fdad4b45e340a580fd91e8450ad47c59156e2ff0589422056f8bc57b2ce29739",
             "command": null,
             "suite": null,
             "configuration": null,

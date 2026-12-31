@@ -2,7 +2,9 @@
 
 **Mac beta.** Start with one app. During setup, choose **Connect Agents**. Later, open **Apps → Coding Agents** and choose **Add MCP** for the tool you want. Review the connection before adding it. This adds Cloak tools without switching the coding agent’s model. Restart the coding tool if needed. For Antigravity, run `agy mcp list` to check that Cloak appears.
 
-- In **Apps → Live Activity**, watch for the first request. Clear the filter if a request is missing. Check the app name before you grant access.
+- In **Apps → Live Activity**, filter by permission or status to find a request. In **Routing**, a blocked request appears once. Open its receipt to compare the full request ID. Use **Back** to return to the list.
+- In **Apps → Apps & Rules**, enter a sample term such as “Orchard” in **Private words**. Choose **Preview** to check the term alone or add a sample message first. Review the whole example, including the last words. The preview stays on your Mac.
+- For a request from Quill, [open Team in Chat](/docs/cloak/chat#follow-a-request-in-team) to review it or reply to the agent.
 - If another app uses the same port, free the port or choose a different one. Click **Retry** and look for **Listening**.
 - Restoring a saved connection in **Local → Offline Packs → Backup & Restore** leaves it paused. Resume only the apps you want to use.
 - Check the app’s permissions and spending limit. To keep work on the Mac, choose a local model for the task. Approve the provider and model before using Cloud.
