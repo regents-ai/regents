@@ -1464,8 +1464,8 @@ defmodule RegentsWeb.Cloak.CloakLive do
         <div class="cloak-hub__section-head">
           <h2 id="cloak-hub-desktop-heading">Desktop apps</h2>
           <p>
-            All desktop installers are open beta releases with local AI runtimes, Cloak Incognito
-            firewall, private cloud routing, and signed SHA-256 checksums.
+            Desktop installers include local AI runtimes, the Cloak Incognito
+            firewall and private cloud routing. Check the signed SHA-256 list for your release.
           </p>
         </div>
 
@@ -1728,9 +1728,12 @@ defmodule RegentsWeb.Cloak.CloakLive do
           <p>
             Homebrew installs Cloak and adds <code>cloak</code>
             to your PATH.
-            Both update channels offer the same Mac build. Keep your current channel.
-            Choose <strong>Check for Updates</strong>
-            in the Cloak menu. If checks are paused, use the Mac installer.
+            For updates, choose <strong>Check for Updates</strong>
+            in the Cloak menu.
+            To try the Mac beta, follow the <a
+              href="/docs/cloak/install#mac-beta"
+              class="cloak-hub__sub-link"
+            >beta upgrade guide</a>.
           </p>
         </div>
         <div class="cloak-hub__cli-box">
@@ -1769,7 +1772,7 @@ defmodule RegentsWeb.Cloak.CloakLive do
         <div class="cloak-hub__section-head">
           <h2 id="cloak-hub-trust-heading">Verification &amp; trust boundaries</h2>
           <p>
-            Mac is on Stable. Windows and Linux are in beta. Cloak has not yet undergone an independent third-party
+            Mac offers Stable and Beta. Windows and Linux are in beta. Cloak has not yet undergone an independent third-party
             security audit. Inspect the release hashes and routing boundaries directly before you
             rely on it.
           </p>

@@ -4,7 +4,18 @@
 
 In **Quill → Chat**, choose **… → Rename** beside a chat. Press Return to save or Esc to cancel. Your draft stays put. Choose **+ New** to start a chat outside the search results.
 
-### Guide a local task in beta 6
+### Follow a request in Team
+
+In **Quill → Chat**, open a trusted project, choose a local model and select **Agent**. Ask for a second opinion from a connected agent. Expand **Team** below the reply to follow the work. For a solo reply, the strip stays hidden.
+
+- **Review** opens the matching request in **Agents**. Check the recipient and the text before you decide. Declining one request keeps the other results.
+- **Sent** means the request is in the project inbox. The agent may read it later.
+- **Open result** shows the answer for that request. If you asked the same agent twice, use the number next to its name to match each reply.
+- **Reply** adds a request to your draft asking Quill to follow up with that agent. If Quill hasn’t used the result yet, **Continue** drafts a follow-up for Quill. Edit or undo the draft before you choose **Send**.
+
+Stopping Voice ends the call. A request already sent to the project inbox stays there.
+
+### Guide a local task
 
 Start a local project task in **Local Only**. Open **Quill → Agents → Agent controls**, choose **Guide by voice** and give a correction. Your project permissions still apply.
 
@@ -12,7 +23,7 @@ Move the pointer in Cloak, type or switch apps to pause. Let the current step fi
 
 ### Talk to Quill
 
-With [Mac beta 4 build 2682 or later](/docs/cloak/install#mac-beta) on macOS 26 or later, start a local model. Open an empty **Quick Bar**, choose **Local** and click the microphone. Pause for a spoken reply. Ask a follow-up, interrupt the answer or press **Escape** to finish.
+With [Mac beta 4 build 2682 or later](/docs/cloak/install#mac-beta) on macOS 26 or later, start a local model. Open **Local → Voice** and click the microphone. Pause for a spoken reply. Ask a follow-up, interrupt the answer or press **Escape** to finish.
 
 The microphone stays on when you switch apps. If you see only a dot while speaking, [stop listening](/docs/cloak/local/voice-notes) and type your question.
 
@@ -26,7 +37,7 @@ Drop a receipt, PDF or document into Quill. Check the text Cloak read on your Ma
 2. Select **Try sample markets**. With Conviction on, send “I think Atlas 4 will be public by January 31, 2030.” When the model finishes, return to Predict and check the quote. All sample markets are fictional.
 3. Check the forecast before saving it. Open **Memory** to correct or forget a saved forecast. Forgetting it leaves the chat in place.
 
-**Paper sizing** never places an order. **Load Coinbase markets** requests a public event list using the Coinbase CLI. It sends no chat text. **Open Coinbase** uses the same Coinbase for Agents account as Money and Work. See the [Quill walkthrough](https://github.com/regents-ai/cloak/blob/0.12.0-beta.6-2705/docs/quill.md) for what stays saved after a restart.
+**Paper sizing** never places an order. **Load Coinbase markets** requests a public event list using the Coinbase CLI. It sends no chat text. **Open Coinbase** uses the same Coinbase for Agents account as Money and Work. See the [Quill walkthrough](https://github.com/regents-ai/cloak/blob/0.12.0-beta.7-2718/docs/quill.md) for what stays saved after a restart.
 
 ### Compare a forecast
 
