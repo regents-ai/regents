@@ -4,7 +4,7 @@
 
 **Search in Mac beta.** Type a model name or a page such as Live Activity. Click a result or press Return to open the first match. If no local model is ready, choose **Set up model**. Return to Quick Bar to continue the draft or choose **Open in Chat**.
 
-**Voice in build 2682 and later.** With a local model running on macOS 26 or later, open **Local → Voice** and click the microphone to talk. The microphone stays on when you switch apps. Click the menu bar wave to stop or right-click it for the usual menu. In Cloak, choose **Stop voice** or press **Escape**. If only a dot appears while you speak, stop and type your question.
+**Voice in build 2682 and later.** With a local model running on macOS 26 or later, open **Local → Voice** and click the microphone to talk. The microphone stays on when you switch apps. Click the menu bar wave to stop or right-click it for the usual menu. In Cloak, choose **Stop voice** or press **Escape**. If only a dot appears while you speak, stop and type your question. On beta 8, [download TinyASR](/docs/cloak/local/voice-notes) for offline dictation in four languages.
 
 To dictate a draft instead, hold **Control+Shift+Space** while you speak. Release the keys, check the text and choose **Send**.
 

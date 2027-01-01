@@ -14,7 +14,15 @@ Live conversation requires macOS 26 or later and [Mac beta 4 build 2682 or later
 4. To end the call, say **“Stop listening”** or click the wave in the Mac menu bar. In Cloak, choose **Stop voice** or press **Escape**.
 5. Choose **Show conversation** to read the full transcript.
 
-**In beta 7**, two ribbons move as you speak or dictate. Say the name of a supported integration to see its icon. The icon alone doesn’t open the app or grant access.
+**In beta 8**, small tiles follow your words in Quill. You can keep typing at the end of the dictation. Turn on **Reduce Motion** to hide the animation.
+
+### Download TinyASR for offline dictation
+
+1. In **Normal Web**, open **Local → Voice → Speech to Text**. Choose **Download** next to **TinyASR** (36.3 MB). You can switch back to **Local only** when the download finishes.
+2. On macOS 26 or later, open **Quick Bar**. Before starting the microphone, choose English, Spanish, Italian or Portuguese from the **Dictation language** menu. Cloak uses the installed pack for dictation in these languages. For a draft you can review before sending, hold **Control+Shift+Space** while you speak.
+3. To transcribe a file instead, import a mono or stereo PCM WAV up to 32 MB in **Voice Notes**. TinyASR detects the language from the four it supports.
+
+TinyASR turns speech into text. You still need a local chat model for answers. To use Apple Speech, choose another supported language or remove the TinyASR pack.
 
 **Try a correction.** Ask “How many days are in five weeks, actually six weeks?” Pause after the correction. In **Show conversation**, one check means **Received by the model**. Two checks mean **Answered**.
 
