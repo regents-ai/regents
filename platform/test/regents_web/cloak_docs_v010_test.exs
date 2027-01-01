@@ -7,7 +7,7 @@ defmodule RegentsWeb.CloakDocsV010Test do
   alias RegentsWeb.Docs.Pages
 
   @release_stamp "Cloak 0.11.x guide"
-  @mac_beta "Mac 0.12.0-beta.7"
+  @mac_beta "Mac 0.12.0-beta.8"
 
   setup_all do
     {:ok, _} = Application.ensure_all_started(:phoenix)

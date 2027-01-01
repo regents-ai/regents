@@ -2,6 +2,13 @@
 
 **Mac beta.** Start with one app. During setup, choose **Connect Agents**. Later, open **Apps → Coding Agents** and choose **Add MCP** for the tool you want. Review the connection before adding it. This adds Cloak tools without switching the coding agent’s model. Restart the coding tool if needed. For Antigravity, run `agy mcp list` to check that Cloak appears.
 
+**Agent Firewall in Mac beta 8.** Open **Apps → Agent Firewall** and choose a connection.
+
+- **Keep tool results local** starts on for new connections. Existing settings stay the same. If a conversation contains a tool result, even from an earlier turn, continue with a local model or start a new chat before using a cloud model. Text you paste yourself counts as a message.
+- **Text replies only** blocks structured tool calls for that connection. Cloak also checks whether the app offered each requested tool. In **Live Activity**, **Reply blocked** means the model received the request but Cloak withheld its tool calls. The provider may charge for the request. Codex stops retrying requests blocked by these rules.
+
+**Follow a request**
+
 - In **Apps → Live Activity**, filter by permission or status to find a request. In **Routing**, a blocked request appears once. Open its receipt to compare the full request ID. Use **Back** to return to the list.
 - In **Apps → Apps & Rules**, enter a sample term such as “Orchard” in **Private words**. Choose **Preview** to check the term alone or add a sample message first. Review the whole example, including the last words. The preview stays on your Mac.
 - For a request from Quill, [open Team in Chat](/docs/cloak/chat#follow-a-request-in-team) to review it or reply to the agent.

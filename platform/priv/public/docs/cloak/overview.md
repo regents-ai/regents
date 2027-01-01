@@ -6,11 +6,13 @@ Cloak is a free, open-source desktop app for working with AI. Start with a file 
 
 ## Mac beta
 
-**Mac beta 7 (2718)** adds [Team in Quill](/docs/cloak/chat#follow-a-request-in-team). See who got a request, what came back and which step needs your approval. Use [Live Activity](/docs/cloak/apps) to check a blocked request or [update from beta 6](/docs/cloak/install#mac-beta).
+**Mac beta 8 (2729)** adds [offline dictation in four languages](/docs/cloak/local/voice-notes#try-local-voice-on-mac). [Update from beta 7](/docs/cloak/install#mac-beta), then open **Local → Voice → Speech to Text**.
+
+In [Team in Quill](/docs/cloak/chat#follow-a-request-in-team), follow a request and see which step needs your approval. For new app connections, [Agent Firewall](/docs/cloak/apps) keeps tool results local by default.
 
 Choose **Collapse sidebar** to make room for the current page. Choose **Expand sidebar** to show its labels again.
 
-**Mac beta** opens [Quill](/docs/cloak/chat) in Chat. Search for models and pages in **Quick Bar**. If you need to set up a model, your draft stays open. On an Apple silicon Mac, [update Cloak](/docs/cloak/install#mac-beta) or [download the beta](https://github.com/regents-ai/cloak/releases/tag/0.12.0-beta.7-2718).
+**Mac beta** opens [Quill](/docs/cloak/chat) in Chat. Search for models and pages in **Quick Bar**. If you need to set up a model, your draft stays open. On an Apple silicon Mac, [update Cloak](/docs/cloak/install#mac-beta) or [download the beta](https://github.com/regents-ai/cloak/releases/tag/0.12.0-beta.8-2729).
 
 1. Choose an installed model in **Local**. On macOS 26 or later, [try the voice example](/docs/cloak/local/voice-notes) in build 2682 or later. Or drop a scanned receipt into **Chat**, check the text and ask for the total.
 2. For a practice run, open **Predict** in a saved chat. Choose your sources, then **Try sample markets**. You can use Chat and Agents without enabling forecasts.

@@ -3331,6 +3331,23 @@
       "label": "Cloak",
       "releases": [
         {
+          "id": "desktop-0-12-0-beta-8",
+          "date": "2027-01-01",
+          "version": "Mac 0.12.0-beta.8 (2729)",
+          "title": "Dictate offline in four languages with TinyASR",
+          "summary": "Download TinyASR in Local → Voice. New app connections now keep tool results on your device by default.",
+          "improvements": [
+            "Transcribe WAV files in English, Spanish, Italian and Portuguese. On macOS 26 or later, use the same download for live dictation.",
+            "Watch the tiles follow your words in Quill, then keep typing after the last word. Reduce Motion hides the animation.",
+            "In Apps → Agent Firewall, choose Text replies only to block tool calls for an app. Existing connections keep their settings.",
+            "Cloak checks each tool call against the tools offered in the request. Look for Reply blocked in Live Activity."
+          ],
+          "fixes": [
+            "Codex stops retrying when Cloak blocks a tool call or keeps a tool result local.",
+            "Updates started on beta 8 reopen your chosen profile. If you use a separate profile on beta 7, quit Cloak, install the disk image and reopen that profile explicitly."
+          ]
+        },
+        {
           "id": "desktop-0-12-0-beta-7",
           "date": "2026-12-31",
           "version": "Mac 0.12.0-beta.7 (2718)",
