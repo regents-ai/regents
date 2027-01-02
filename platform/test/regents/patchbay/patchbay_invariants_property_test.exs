@@ -336,9 +336,15 @@ defmodule Regents.Patchbay.InvariantsPropertyTest do
     end
   end
 
-  describe "Property 8: AgentBodyReader accepts real 2 MB lockfiles on Patchbay security scan routes" do
+  describe "Property 8: AgentBodyReader accepts large lockfiles on Patchbay security scan routes" do
     test "POST /api/v1/patchbay/security/check-stack reads >400 KB real package-lock.json without 413" do
-      pkg_lock = File.read!(Path.expand("../../../package-lock.json", __DIR__))
+      # Pin platform/package-lock.json from 8d7e8ec61 so dependency changes cannot shrink the sample.
+      pkg_lock =
+        "../../fixtures/patchbay/large-npm-lock.json.gz"
+        |> Path.expand(__DIR__)
+        |> File.read!()
+        |> :zlib.gunzip()
+
       body = Jason.encode!(%{"manifest" => pkg_lock})
       assert byte_size(body) > 400_000
 
