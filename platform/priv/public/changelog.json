@@ -3331,6 +3331,27 @@
       "label": "Cloak",
       "releases": [
         {
+          "id": "desktop-0-12-0-beta-9",
+          "date": "2027-01-02",
+          "version": "Mac 0.12.0-beta.9 (2779)",
+          "title": "Interrupt a local reply and give Nanocode a task by voice",
+          "summary": "Quill can speak the first sentence while it finishes writing. Say “Wait” to ask a follow-up or “Stop listening” to end the call.",
+          "improvements": [
+            "Ask Quill which tools it can use. Pick a control by name or position to highlight it. Connected agents can find tools in English and Spanish and see which actions need approval.",
+            "Give Nanocode a task in an open, approved project. Ask for a local second opinion and review any changes yourself.",
+            "On macOS 26 or later, choose Local only or start an Offline Session. Open Quill → Agents → Agent controls to press named buttons in one window by voice. Say “Cancel” to clear a pending action or “Stop” to end control.",
+            "On Apple silicon, share a local model with Terminal through the separately installed Nanocode Offline engine.",
+            "In Regents → Predictions, switch between Coinbase Markets and Cloak {Predict} without losing your search. Browse public Kalshi markets and compare evidence from Chainagent.",
+            "Choose which chats to match and how many of your words and model replies to include. Try the H100 example. Predict does not place orders.",
+            "Turn sound effects for new chats, pins and switches on or off in Settings → Notifications."
+          ],
+          "fixes": [
+            "Quill preserves your typed edits and punctuation as dictation finishes. Local Qwen chats respect the reasoning limit you chose.",
+            "Money keeps gallery actions visible and shows the next step for your Coinbase profile. Balance and spending checks work when you open Cloak from Finder.",
+            "The welcome window stays the same size as you switch modes. Hover or tab to see Use or Selected. Money centers its welcome screen and Monerium shows one tooltip."
+          ]
+        },
+        {
           "id": "desktop-0-12-0-beta-8",
           "date": "2027-01-01",
           "version": "Mac 0.12.0-beta.8 (2729)",

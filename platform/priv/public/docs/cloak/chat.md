@@ -23,6 +23,10 @@ Move the pointer in Cloak, type or switch apps to pause. Let the current step fi
 
 ### Talk to Quill
 
+Quill keeps your typed edits and punctuation when dictation finishes. With a local Qwen model, the reasoning limit you choose applies to the next reply.
+
+**On Mac beta 9**, use **Local only** or an **Offline Session**. In an Agent chat with a local model and an approved project, leave the draft empty and start voice. Try “Ask Nanocode to read README.md and summarize it.” Ask “Team status” or request a local second opinion. Review changes yourself. To hand work to an external agent, choose it separately in **Team**.
+
 With [Mac beta 4 build 2682 or later](/docs/cloak/install#mac-beta) on macOS 26 or later, start a local model. Open **Local → Voice** and click the microphone. Pause for a spoken reply. Ask a follow-up, interrupt the answer or press **Escape** to finish.
 
 The microphone stays on when you switch apps. If you see only a dot while speaking, [stop listening](/docs/cloak/local/voice-notes) and type your question.
@@ -37,9 +41,11 @@ Drop a receipt, PDF or document into Quill. Check the text Cloak read on your Ma
 2. Select **Try sample markets**. With Conviction on, send “I think Atlas 4 will be public by January 31, 2030.” When the model finishes, return to Predict and check the quote. All sample markets are fictional.
 3. Check the forecast before saving it. Open **Memory** to correct or forget a saved forecast. Forgetting it leaves the chat in place.
 
-**Paper sizing** never places an order. **Load Coinbase markets** requests a public event list using the Coinbase CLI. It sends no chat text. **Open Coinbase** uses the same Coinbase for Agents account as Money and Work. See the [Quill walkthrough](https://github.com/regents-ai/cloak/blob/0.12.0-beta.8-2729/docs/quill.md) for what stays saved after a restart.
+**Paper sizing** never places an order. **Load Coinbase markets** requests a public event list using the Coinbase CLI. It sends no chat text. **Open Coinbase** uses the same Coinbase for Agents account as Money and Work. See the [Quill walkthrough](https://github.com/regents-ai/cloak/blob/0.12.0-beta.9-2779/docs/quill.md) for what stays saved after a restart.
 
 ### Compare a forecast
+
+**Mac beta 9.** In **Regents → Predictions**, switch between **Coinbase Markets** and **Cloak {Predict}** to keep your search. Browse public Kalshi markets without a Coinbase account. Choose the chats to match, set separate limits for your messages and replies, then try the H100 example. Compare current offers with evidence from Chainagent. Estimates place no orders.
 
 Open **Regents → All Apps → Predictions**. Pick one topic to compare Coinbase and Chainagent. Ask a model to refine your forecast, then review the draft. Positions stay on paper.
 

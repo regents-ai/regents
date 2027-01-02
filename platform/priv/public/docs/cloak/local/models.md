@@ -4,6 +4,12 @@
 
 **In beta 6**, if a download stops advancing, the last byte count stays visible while Cloak waits for the server. Cancelling clears the waiting message. **Resume** means there is saved progress. If no data was saved, choose **Download**. If a new file fails verification, retry the download. You can keep the rest of the model. If your network mode blocks downloads, open **Connection Settings** from setup to review it.
 
+**Share a local model with Terminal on Mac beta 9.** On Apple silicon, install [Nanocode](https://github.com/nanocodexyz/nanocode) and its [offline engine](https://github.com/nanocodexyz/nc-offline-engine#build--install-macos-apple-silicon). The first model download is about 33 GB. The engine can save prompt prefixes on disk.
+
+1. Run `nanocode --model offline` in Terminal. Keep the default local address.
+2. In **Local → Models → Engines**, click **Refresh Servers**. Under **Nanocode Offline**, choose **Approve Endpoint** and **Use in Chat**.
+3. In **Quill → Chat**, choose **Nanocode Offline**. If the address changes, approve the new one. Cloak pauses external servers during **Offline Session**.
+
 Open **Local → Engines** to see which runtimes your Mac supports, including TensorFold and mlx-serve. Use **Model Studio** to inspect a local GGUF file. In Chat, installed models appear first. You can switch models without unloading the previous one yourself. Switching to another model during a download keeps the first model’s saved progress visible.
 
 **Before downloading**, check disk space and memory. For example, the Qwen4 35B BaseQuant V1 download takes about 26.5 GB of disk space. Cloak recommends at least 48 GB of memory to run it. If a download stops, check whether the disk is full, the folder needs permission or the server is busy.
