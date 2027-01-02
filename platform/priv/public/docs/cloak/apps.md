@@ -2,7 +2,9 @@
 
 **Mac beta.** Start with one app. During setup, choose **Connect Agents**. Later, open **Apps → Coding Agents** and choose **Add MCP** for the tool you want. Review the connection before adding it. This adds Cloak tools without switching the coding agent’s model. Restart the coding tool if needed. For Antigravity, run `agy mcp list` to check that Cloak appears.
 
-**Agent Firewall in Mac beta 8.** Open **Apps → Agent Firewall** and choose a connection.
+**Mac beta 9.** A connected agent can search for Cloak tools in English or Spanish and check which actions require approval. Finding a tool does not grant permission to use it.
+
+**Agent Firewall in Mac beta 8 and later.** Open **Apps → Agent Firewall** and choose a connection.
 
 - **Keep tool results local** starts on for new connections. Existing settings stay the same. If a conversation contains a tool result, even from an earlier turn, continue with a local model or start a new chat before using a cloud model. Text you paste yourself counts as a message.
 - **Text replies only** blocks structured tool calls for that connection. Cloak also checks whether the app offered each requested tool. In **Live Activity**, **Reply blocked** means the model received the request but Cloak withheld its tool calls. The provider may charge for the request. Codex stops retrying requests blocked by these rules.

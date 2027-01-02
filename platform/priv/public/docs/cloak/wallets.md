@@ -2,6 +2,8 @@
 
 ## Mac beta
 
+**In beta 9**, open **Money** and choose **Coinbase**. Check the selected profile before following the next step. You can check balances and spending limits when you open Cloak from Finder. If you use Monerium, hover over a gallery action for help.
+
 **In beta 6**, open **Money** to reach Monerium or review **Connection Settings**. In a small window, use **Show Money sidebar** to see the available services.
 
 Open **Cloud → Wallets**. Existing connections keep their addresses until you change them. Select an app and confirm the account it should use. Sharing a public address can link activity across apps. Changing connections leaves your funds and any on-chain permissions in place.

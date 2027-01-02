@@ -4,17 +4,25 @@
 
 ## Try local voice on Mac
 
-**Only a dot while speaking?** Beta 6 fixes a case where Cloak listened to a silent audio channel. We checked the fix with generated speech. We haven’t verified it with a physical microphone yet. If the meter moves but no words appear, choose **Stop voice** or press **Escape**. Type your question in **Quill → Chat**. You can try **Play example** without using the microphone.
+**Mac beta 9.** Quill can read the first sentence of a local reply while it writes the rest. For live conversation, use macOS 26 or later. Start a local model and choose a speech language installed on your Mac. Replies use the Mac’s voice. The Supertonic download is optional.
 
-Live conversation requires macOS 26 or later and [Mac beta 4 build 2682 or later](/docs/cloak/install#mac-beta). Start a local model and choose a speech language installed on your Mac. Live replies use the Mac’s voice. The Supertonic download is optional.
-
-1. Open **Local → Voice**. Choose **Play example** to try a sample contract.
-2. Click the large microphone at the top and allow access if asked. Ask “How many days are in six weeks?” Pause for a reply.
-3. Ask “How many hours is that?” Say **“Stop”** to interrupt the reply. The microphone stays on, even when you switch apps.
+1. Open **Local → Voice**. To try the sample with the microphone off, choose **Play example**.
+2. Click the microphone and allow access if asked. Ask “How many days are in six weeks?” Pause for a reply.
+3. Ask “How many hours is that?” While Quill answers, say **“Wait”**, then ask your follow-up. The microphone stays on when you switch apps.
 4. To end the call, say **“Stop listening”** or click the wave in the Mac menu bar. In Cloak, choose **Stop voice** or press **Escape**.
 5. Choose **Show conversation** to read the full transcript.
 
-**In beta 8**, small tiles follow your words in Quill. You can keep typing at the end of the dictation. Turn on **Reduce Motion** to hide the animation.
+**If you see only a dot**, stop listening and type in **Quill → Chat**. Beta 6 fixed one cause, a silent audio channel. We checked the fix with generated speech. A physical microphone check is still pending.
+
+Small tiles follow your words as you speak. You can keep typing at the end of the dictation. Turn on **Reduce Motion** to hide the animation.
+
+### Find or press a button
+
+Ask “Which tools can you use?” to check what is available. In Cloak, choose a control by name or position to highlight it. You decide whether to click.
+
+To let Quill press a button, use **Local only** or an **Offline Session** with Mac Accessibility access. Set up the microphone in **Local → Voice** and close Quick Bar. In **Quill → Agents → Agent controls**, choose **Start voice control** and switch to the window you want. Use English button names. Try “Click Next.”
+
+Say **“Cancel”** to drop pending steps or **“Stop”** to end control. A completed press stays in effect. Control ends when you leave that window or after five minutes. Handle passwords, payments and approvals yourself.
 
 ### Download TinyASR for offline dictation
 
