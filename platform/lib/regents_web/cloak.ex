@@ -356,26 +356,26 @@ defmodule RegentsWeb.Cloak do
   @download_hub_path "/cloak/download"
   @download_page_path "/cloak/download/mac"
   @mac_beta_release %{
-    version: "0.12.0-beta.9",
-    build: "2779",
+    version: "0.12.0-beta.10",
+    build: "2787",
     channel: "Beta",
-    tag: "0.12.0-beta.9-2779",
-    dmg_filename: "Regents-Cloak-0.12.0-beta.9-2779.dmg",
-    dmg_size_mb: 147.9,
+    tag: "0.12.0-beta.10-2787",
+    dmg_filename: "Regents-Cloak-0.12.0-beta.10-2787.dmg",
+    dmg_size_mb: 148.2,
     dmg_size_label: "148 MB",
     dmg_url:
-      "https://github.com/regents-ai/cloak/releases/download/0.12.0-beta.9-2779/Regents-Cloak-0.12.0-beta.9-2779.dmg",
-    dmg_sha256: "47f49200c761929062f075910591503a043a1cd0fb82a7b6d10a188f18277386",
-    app_binary_sha256: "188d3f207f4afafa7c5633a133a32d6e564148ac274466cd9a159a6f85f3f0ee",
-    cdhash: "dbef43bcf106853d393c7f3d6b15dfe7674c99b5",
+      "https://github.com/regents-ai/cloak/releases/download/0.12.0-beta.10-2787/Regents-Cloak-0.12.0-beta.10-2787.dmg",
+    dmg_sha256: "10b5888f73b99d7a9ba00777fdfec03383f6b11d4d633f7b555956995b41cc39",
+    app_binary_sha256: "fa4cc37414b709b84a0e70a04fcfdf9e5952579540cf2521ac937e99d6e88482",
+    cdhash: "77aadf9b207b527532e51765af28a7261a576b74",
     team_id: "367G3Z7G3J",
     delta_filename: nil,
     delta_size_label: nil,
     runtime_packs: [],
     feed_url: "https://raw.githubusercontent.com/regents-ai/cloak/main/app/beta-appcast.xml",
-    release_url: "https://github.com/regents-ai/cloak/releases/tag/0.12.0-beta.9-2779",
+    release_url: "https://github.com/regents-ai/cloak/releases/tag/0.12.0-beta.10-2787",
     sums_url:
-      "https://github.com/regents-ai/cloak/releases/download/0.12.0-beta.9-2779/SHA256SUMS.txt"
+      "https://github.com/regents-ai/cloak/releases/download/0.12.0-beta.10-2787/SHA256SUMS.txt"
   }
   @windows_beta_release %{
     version: "0.11.5",

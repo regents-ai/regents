@@ -2,6 +2,8 @@
 
 ## Mac beta
 
+**In beta 10**, open **Money → Coinbase for Agents** and choose a profile. Pending requests appear above past decisions. The agent inbox shows the same profile’s requests. If two agents ask at once, you can review both. Switch profiles to find an earlier approval or its receipt.
+
 **In beta 9**, open **Money** and choose **Coinbase**. Check the selected profile before following the next step. You can check balances and spending limits when you open Cloak from Finder. If you use Monerium, hover over a gallery action for help.
 
 **In beta 6**, open **Money** to reach Monerium or review **Connection Settings**. In a small window, use **Show Money sidebar** to see the available services.

@@ -41,7 +41,7 @@ Drop a receipt, PDF or document into Quill. Check the text Cloak read on your Ma
 2. Select **Try sample markets**. With Conviction on, send “I think Atlas 4 will be public by January 31, 2030.” When the model finishes, return to Predict and check the quote. All sample markets are fictional.
 3. Check the forecast before saving it. Open **Memory** to correct or forget a saved forecast. Forgetting it leaves the chat in place.
 
-**Paper sizing** never places an order. **Load Coinbase markets** requests a public event list using the Coinbase CLI. It sends no chat text. **Open Coinbase** uses the same Coinbase for Agents account as Money and Work. See the [Quill walkthrough](https://github.com/regents-ai/cloak/blob/0.12.0-beta.9-2779/docs/quill.md) for what stays saved after a restart.
+**Paper sizing** never places an order. **Load Coinbase markets** requests a public event list using the Coinbase CLI. It sends no chat text. **Open Coinbase** uses the same Coinbase for Agents account as Money and Work. See the [Quill walkthrough](https://github.com/regents-ai/cloak/blob/0.12.0-beta.10-2787/docs/quill.md) for what stays saved after a restart.
 
 ### Compare a forecast
 
