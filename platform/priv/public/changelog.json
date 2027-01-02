@@ -3331,6 +3331,21 @@
       "label": "Cloak",
       "releases": [
         {
+          "id": "desktop-0-12-0-beta-10",
+          "date": "2027-01-02",
+          "version": "Mac 0.12.0-beta.10 (2787)",
+          "title": "Review Coinbase requests by profile",
+          "summary": "Open Money → Coinbase for Agents to see pending requests first. The agent inbox shows requests for the same profile.",
+          "improvements": [
+            "Quill reuses formatted replies as you scroll. Local → Models draws only the visible rows in long lists.",
+            "Cloak can index several local files at once and start independent services together when you open the app."
+          ],
+          "fixes": [
+            "When several agents ask for approval at once, each request stays in the queue.",
+            "If you switch profiles while an approved action finishes, its receipt stays with the profile that approved it."
+          ]
+        },
+        {
           "id": "desktop-0-12-0-beta-9",
           "date": "2027-01-02",
           "version": "Mac 0.12.0-beta.9 (2779)",
